@@ -1,0 +1,2198 @@
+<!DOCTYPE html>
+<html lang="pl" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CD Jewel Case Studio — Projektant Książeczek 120×120 mm & Wkładek</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts dla różnorodnej typografii płytowej -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&family=JetBrains+Mono:wght@400;600;700&family=Playfair+Display:ital,wght@0,500;0,700;0,900;1,500&family=Oswald:wght@400;600;700&family=Space+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- jsPDF do generowania arkuszy A4 w skali 1:1 (mm) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            studio: {
+              950: '#090a0f',
+              900: '#10121a',
+              850: '#161923',
+              800: '#1e2230',
+              700: '#2a3042',
+              600: '#3b435c',
+              accent: '#6366f1',
+              accentHover: '#4f46e5',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+    }
+    input, textarea, select {
+      user-select: text;
+    }
+    body {
+      background-color: #090a0f;
+      color: #e2e8f0;
+      overflow: hidden;
+    }
+    /* Subtelna kratka obszaru roboczego */
+    .workspace-grid {
+      background-color: #0c0e14;
+      background-image:
+        radial-gradient(rgba(99, 102, 241, 0.14) 1px, transparent 1px),
+        linear-gradient(to right, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+      background-size: 24px 24px, 120px 120px, 120px 120px;
+    }
+    /* Paski przewijania */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #10121a;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2a3042;
+      border-radius: 999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3b435c;
+    }
+    .canvas-shadow {
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex flex-col font-sans text-sm antialiased">
+
+  <!-- GÓRNY PASEK NARZĘDZI (HEADER) -->
+  <header class="h-14 bg-studio-900 border-b border-studio-800 px-3 lg:px-4 flex items-center justify-between gap-2 shrink-0 z-30">
+    <!-- Logo i nazwa -->
+    <div class="flex items-center gap-2.5">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+        <i data-lucide="disc-3" class="w-5 h-5 text-white"></i>
+      </div>
+      <div class="hidden sm:block">
+        <div class="font-bold text-white tracking-tight leading-none flex items-center gap-1.5">
+          JewelCase Studio
+          <span class="text-[10px] font-mono uppercase px-1.5 py-0.5 rounded bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">120×120 mm</span>
+        </div>
+        <div class="text-[11px] text-slate-400 mt-0.5">Projektowanie & Impozycja CD do druku</div>
+      </div>
+    </div>
+
+    <!-- Przełącznik głównego trybu pracy -->
+    <div class="flex items-center bg-studio-950 p-1 rounded-xl border border-studio-800">
+      <button id="tab-booklet" onclick="setMode('booklet')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow">
+        <i data-lucide="book-open" class="w-3.5 h-3.5"></i>
+        <span>Książeczka (120×120)</span>
+      </button>
+      <button id="tab-inlay" onclick="setMode('inlay')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-white">
+        <i data-lucide="panel-left-right-dashed" class="w-3.5 h-3.5"></i>
+        <span>Tylna wkładka (151×118)</span>
+      </button>
+      <button id="tab-imposition" onclick="setMode('imposition')" class="px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-white">
+        <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+        <span>Podgląd wydruku A4</span>
+      </button>
+    </div>
+
+    <!-- Prawa sekcja: Projekt JSON, PNG, Eksport PDF -->
+    <div class="flex items-center gap-2">
+      <!-- Szablony -->
+      <div class="relative hidden md:block">
+        <button onclick="toggleTemplatesMenu()" class="px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span>Szablony</span>
+        </button>
+        <div id="templates-dropdown" class="hidden absolute right-0 mt-2 w-64 bg-studio-850 border border-studio-700 rounded-xl shadow-2xl p-2 z-50">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 px-2 py-1">Wypełnij projekt gotowym stylem</div>
+          <button onclick="applyPreset('minimal')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-studio-700/70 transition flex flex-col">
+            <span class="font-semibold text-white text-xs">Minimalistyczny (Swiss Grid)</span>
+            <span class="text-[11px] text-slate-400">Czysta biel, czarny akcent, typografia groteskowa</span>
+          </button>
+          <button onclick="applyPreset('synth')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-studio-700/70 transition flex flex-col">
+            <span class="font-semibold text-indigo-300 text-xs">Elektronika / Synthwave</span>
+            <span class="text-[11px] text-slate-400">Głęboki granat, neonowy akcent, układ klubowy</span>
+          </button>
+          <button onclick="applyPreset('metal')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-studio-700/70 transition flex flex-col">
+            <span class="font-semibold text-rose-300 text-xs">Klasyczny Rock / Metal</span>
+            <span class="text-[11px] text-slate-400">Czerń, krwista czerwień, szeryfowe nagłówki</span>
+          </button>
+          <button onclick="applyPreset('ambient')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-studio-700/70 transition flex flex-col">
+            <span class="font-semibold text-emerald-300 text-xs">Ambient / Jazz Deluxe</span>
+            <span class="text-[11px] text-slate-400">Ciepły papier, elegancki układ tracklisty</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Zapisz / Wczytaj JSON -->
+      <button onclick="exportProjectJSON()" title="Zapisz projekt (.json)" class="p-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-slate-300 transition">
+        <i data-lucide="download" class="w-4 h-4"></i>
+      </button>
+      <label title="Wczytaj projekt (.json)" class="p-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-slate-300 transition cursor-pointer">
+        <i data-lucide="upload" class="w-4 h-4"></i>
+        <input type="file" id="json-upload" accept=".json" class="hidden" onchange="importProjectJSON(event)" />
+      </label>
+
+      <!-- Eksport PNG bieżącej strony -->
+      <button onclick="exportCurrentPagePNG()" title="Pobierz bieżącą stronę jako PNG (300 DPI)" class="hidden sm:flex px-2.5 py-1.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 items-center gap-1.5 transition">
+        <i data-lucide="image" class="w-3.5 h-3.5 text-sky-400"></i>
+        <span>PNG</span>
+      </button>
+
+      <!-- GŁÓWNY PRZYCISK EKSPORTU PDF -->
+      <button onclick="openPdfModal()" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-lg shadow-indigo-600/30 transition">
+        <i data-lucide="file-down" class="w-4 h-4"></i>
+        <span>Eksportuj PDF (A4)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- GŁÓWNY OBSZAR ROBOCZY (3 KOLUMNY) -->
+  <div class="flex-1 flex overflow-hidden">
+
+    <!-- LEWY PANEL: STRONY KSIĄŻECZKI + WARSTWY -->
+    <aside class="w-64 lg:w-72 bg-studio-900 border-r border-studio-800 flex flex-col shrink-0 z-20">
+      <!-- Sekcja wyboru liczby stron książeczki -->
+      <div id="booklet-pages-panel" class="p-3 border-b border-studio-800 flex flex-col gap-2.5">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <i data-lucide="layers" class="w-3.5 h-3.5 text-indigo-400"></i>
+            Strony książeczki
+          </span>
+          <select id="page-count-select" onchange="changeBookletPageCount(parseInt(this.value))" class="bg-studio-800 border border-studio-700 rounded-lg px-2 py-1 text-xs font-semibold text-white focus:outline-none focus:border-indigo-500">
+            <option value="2">2 strony (karta przód/tył)</option>
+            <option value="4" selected>4 strony (1× składana)</option>
+            <option value="6">6 stron (harmonijka / 3 panele)</option>
+            <option value="8">8 stron (zeszyt 2 arkusze)</option>
+            <option value="12">12 stron (zeszyt 3 arkusze)</option>
+            <option value="16">16 stron (zeszyt 4 arkusze)</option>
+          </select>
+        </div>
+
+        <!-- Siatka miniatur stron książeczki -->
+        <div id="pages-thumbnails" class="grid grid-cols-2 gap-2 max-h-56 overflow-y-auto pr-1">
+          <!-- Renderowane dynamicznie w JS -->
+        </div>
+      </div>
+
+      <!-- Informacja o tylnej wkładce (widoczna w trybie Inlay) -->
+      <div id="inlay-info-panel" class="hidden p-3 border-b border-studio-800 bg-studio-850/60">
+        <div class="text-xs font-bold text-white flex items-center gap-1.5 mb-1">
+          <i data-lucide="ruler" class="w-3.5 h-3.5 text-emerald-400"></i>
+          Wymiary tylnej wkładki (Tray Card)
+        </div>
+        <div class="text-[11px] text-slate-400 space-y-1 font-mono">
+          <div class="flex justify-between"><span>Całość:</span><span class="text-slate-200">151.0 × 118.0 mm</span></div>
+          <div class="flex justify-between"><span>Lewy grzbiet:</span><span class="text-amber-300">6.5 × 118.0 mm</span></div>
+          <div class="flex justify-between"><span>Tył pudełka:</span><span class="text-indigo-300">138.0 × 118.0 mm</span></div>
+          <div class="flex justify-between"><span>Prawy grzbiet:</span><span class="text-amber-300">6.5 × 118.0 mm</span></div>
+        </div>
+      </div>
+
+      <!-- Dodawanie nowych elementów na bieżącą stronę / wkładkę -->
+      <div class="p-3 border-b border-studio-800">
+        <div class="text-[11px] font-bold uppercase tracking-wider text-slate-400 mb-2">Dodaj element</div>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button onclick="addTextLayer('heading')" class="px-2.5 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+            <i data-lucide="type" class="w-3.5 h-3.5 text-indigo-400"></i>
+            <span>Tytuł / Tekst</span>
+          </button>
+          <button onclick="addTextLayer('tracklist')" class="px-2.5 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+            <i data-lucide="list-music" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span>Tracklista</span>
+          </button>
+          <button onclick="addTextLayer('spine')" class="px-2.5 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+            <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-amber-400"></i>
+            <span>Tekst grzbietu</span>
+          </button>
+          <label class="px-2.5 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition cursor-pointer">
+            <i data-lucide="image-plus" class="w-3.5 h-3.5 text-pink-400"></i>
+            <span>Grafika / Logo</span>
+            <input type="file" accept="image/*" class="hidden" onchange="addImageLayer(event)" />
+          </label>
+        </div>
+      </div>
+
+      <!-- Lista warstw na aktywnej stronie -->
+      <div class="flex-1 flex flex-col overflow-hidden p-3">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Warstwy na stronie</span>
+          <span id="layer-count-badge" class="text-[10px] font-mono bg-studio-800 text-slate-400 px-1.5 py-0.5 rounded">0</span>
+        </div>
+        <div id="layers-list" class="flex-1 overflow-y-auto space-y-1 pr-1">
+          <!-- Renderowane dynamicznie -->
+        </div>
+      </div>
+    </aside>
+
+    <!-- ŚRODKOWY OBSZAR ROBOCZY (CANVAS + LINIE POMOCNICZE + ZOOM) -->
+    <main class="flex-1 flex flex-col relative overflow-hidden workspace-grid">
+      <!-- Pasek narzędzi nad płótnem -->
+      <div class="h-10 bg-studio-900/90 backdrop-blur border-b border-studio-800 px-4 flex items-center justify-between text-xs z-10">
+        <div class="flex items-center gap-3">
+          <span id="active-surface-label" class="font-semibold text-white flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+            Strona 1 — Okładka przód (120 × 120 mm)
+          </span>
+          <!-- Przełącznik widoku rozkładówki w trybie książeczki -->
+          <label id="spread-toggle-wrap" class="flex items-center gap-1.5 text-slate-300 cursor-pointer bg-studio-800 px-2 py-1 rounded-md border border-studio-700">
+            <input type="checkbox" id="spread-view-checkbox" onchange="toggleSpreadView(this.checked)" class="rounded text-indigo-500 focus:ring-0 bg-studio-900 border-studio-600" />
+            <span>Widok rozkładówki (2 strony obok siebie)</span>
+          </label>
+        </div>
+
+        <!-- Przełączniki linii pomocniczych i zoom -->
+        <div class="flex items-center gap-3">
+          <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer" title="Pokaż 3mm margines bezpieczeństwa wewnątrz linii cięcia">
+            <input type="checkbox" id="guides-safe-checkbox" checked onchange="toggleGuides()" class="rounded text-indigo-500 bg-studio-900 border-studio-600" />
+            <span class="hidden md:inline">Margines 3mm</span>
+          </label>
+          <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer" title="Pokaż linie zgięcia (bigowania) i znaczniki cięcia">
+            <input type="checkbox" id="guides-fold-checkbox" checked onchange="toggleGuides()" class="rounded text-indigo-500 bg-studio-900 border-studio-600" />
+            <span class="hidden md:inline">Linie cięcia i zgięcia</span>
+          </label>
+
+          <div class="h-4 w-px bg-studio-700"></div>
+
+          <!-- Zoom -->
+          <div class="flex items-center gap-1 bg-studio-850 border border-studio-700 rounded-lg px-1.5 py-0.5">
+            <button onclick="adjustZoom(-0.1)" class="p-1 hover:text-white text-slate-400" title="Pomniejsz">
+              <i data-lucide="zoom-out" class="w-3.5 h-3.5"></i>
+            </button>
+            <span id="zoom-level-label" class="font-mono text-[11px] w-11 text-center text-slate-200">100%</span>
+            <button onclick="adjustZoom(0.1)" class="p-1 hover:text-white text-slate-400" title="Powiększ">
+              <i data-lucide="zoom-in" class="w-3.5 h-3.5"></i>
+            </button>
+            <button onclick="resetZoom()" class="px-1.5 py-0.5 text-[10px] text-indigo-400 hover:text-indigo-300 font-semibold" title="Dopasuj do ekranu">
+              1:1
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Kontener przewijania płótna -->
+      <div id="canvas-viewport" class="flex-1 overflow-auto flex items-center justify-center p-8 relative" onmousedown="deselectIfBackdrop(event)">
+        <!-- Tutaj renderowany jest edytor 120x120mm, 151x118mm lub Podgląd Impozycji A4 -->
+        <div id="workspace-stage" class="relative flex items-center justify-center transition-transform duration-75"></div>
+      </div>
+
+      <!-- Dolny pasek statusu z podpowiedzią -->
+      <div class="h-7 bg-studio-900 border-t border-studio-800 px-4 flex items-center justify-between text-[11px] text-slate-400 shrink-0">
+        <div class="flex items-center gap-4">
+          <span>Wskazówka: Przeciągaj elementy myszą po arkuszu. Użyj strzałek na klawiaturze do precyzyjnego przesuwania co 0.5 mm.</span>
+        </div>
+        <div id="cursor-coords-mm" class="font-mono text-slate-300">X: 0.0 mm | Y: 0.0 mm</div>
+      </div>
+    </main>
+
+    <!-- PRAWY PANEL: INSPEKTOR WŁAŚCIWOŚCI STRONY I WYBRANEJ WARSTWY -->
+    <aside class="w-72 lg:w-80 bg-studio-900 border-l border-studio-800 flex flex-col shrink-0 z-20 overflow-y-auto">
+      <!-- Właściwości tła bieżącej strony / wkładki -->
+      <div class="p-4 border-b border-studio-800">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-1.5 mb-3">
+          <i data-lucide="palette" class="w-3.5 h-3.5 text-indigo-400"></i>
+          Tło bieżącej strony
+        </div>
+
+        <div class="space-y-3">
+          <!-- Kolor tła -->
+          <div class="flex items-center justify-between">
+            <label class="text-xs text-slate-400">Kolor tła</label>
+            <div class="flex items-center gap-2">
+              <input type="color" id="bg-color-input" oninput="updatePageBackground('bgColor', this.value)" class="w-7 h-7 rounded cursor-pointer bg-transparent border-0" />
+              <input type="text" id="bg-color-hex" onchange="updatePageBackground('bgColor', this.value)" class="w-20 bg-studio-800 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-slate-200" />
+            </div>
+          </div>
+
+          <!-- Zdjęcie w tle -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-xs text-slate-400">Obraz tła (okładka/zdjęcie)</label>
+              <button id="remove-bg-img-btn" onclick="removePageBgImage()" class="hidden text-[11px] text-rose-400 hover:text-rose-300">Usuń obraz</button>
+            </div>
+            <label class="w-full py-2 px-3 rounded-lg bg-studio-800 hover:bg-studio-700 border border-dashed border-studio-600 text-xs text-slate-300 flex items-center justify-center gap-2 cursor-pointer transition">
+              <i data-lucide="upload-cloud" class="w-4 h-4 text-indigo-400"></i>
+              <span>Wgraj grafikę tła (JPG/PNG)</span>
+              <input type="file" accept="image/*" class="hidden" onchange="uploadPageBgImage(event)" />
+            </label>
+          </div>
+
+          <!-- Kontrolki dopasowania obrazu tła -->
+          <div id="bg-image-controls" class="hidden space-y-2.5 pt-2 border-t border-studio-800/80">
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                <span>Skala tła</span>
+                <span id="bg-scale-val" class="font-mono">100%</span>
+              </div>
+              <input type="range" id="bg-scale-input" min="20" max="250" value="100" oninput="updatePageBackground('bgScale', parseInt(this.value))" class="w-full accent-indigo-500" />
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[11px] text-slate-400">Przesunięcie X (%)</label>
+                <input type="number" id="bg-pos-x" value="50" min="-100" max="200" onchange="updatePageBackground('bgPosX', parseInt(this.value))" class="w-full mt-0.5 bg-studio-800 border border-studio-700 rounded px-2 py-1 text-xs font-mono" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400">Przesunięcie Y (%)</label>
+                <input type="number" id="bg-pos-y" value="50" min="-100" max="200" onchange="updatePageBackground('bgPosY', parseInt(this.value))" class="w-full mt-0.5 bg-studio-800 border border-studio-700 rounded px-2 py-1 text-xs font-mono" />
+              </div>
+            </div>
+            <div>
+              <div class="flex justify-between text-[11px] text-slate-400 mb-1">
+                <span>Przyciemnienie tła (czytelność tekstu)</span>
+                <span id="bg-overlay-val" class="font-mono">0%</span>
+              </div>
+              <input type="range" id="bg-overlay-input" min="0" max="85" value="0" oninput="updatePageBackground('bgOverlay', parseInt(this.value))" class="w-full accent-indigo-500" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Właściwości wybranej warstwy -->
+      <div id="layer-inspector" class="p-4 flex-1">
+        <div id="no-layer-selected" class="h-full flex flex-col items-center justify-center text-center text-slate-500 py-10">
+          <i data-lucide="mouse-pointer-click" class="w-8 h-8 mb-2 opacity-50"></i>
+          <p class="text-xs font-medium text-slate-400">Brak zaznaczonego elementu</p>
+          <p class="text-[11px] mt-1 max-w-[200px]">Kliknij tekst lub grafikę na arkuszu, aby edytować jego treść, czcionkę i pozycję w milimetrach.</p>
+        </div>
+
+        <div id="layer-properties-form" class="hidden space-y-4">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-indigo-400 flex items-center gap-1.5">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5"></i>
+              Właściwości elementu
+            </span>
+            <div class="flex items-center gap-1">
+              <button onclick="duplicateSelectedLayer()" title="Duplikuj element" class="p-1.5 rounded bg-studio-800 hover:bg-studio-700 text-slate-300">
+                <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="deleteSelectedLayer()" title="Usuń element" class="p-1.5 rounded bg-rose-500/10 hover:bg-rose-500/20 text-rose-400">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Pozycja i wymiary w mm -->
+          <div class="bg-studio-850 p-2.5 rounded-xl border border-studio-800 space-y-2">
+            <div class="text-[11px] font-semibold text-slate-400">Pozycja i wymiar (mm)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[10px] text-slate-400">X (mm)</label>
+                <input type="number" step="0.5" id="prop-x" oninput="updateSelectedLayer('x', parseFloat(this.value))" class="w-full bg-studio-900 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">Y (mm)</label>
+                <input type="number" step="0.5" id="prop-y" oninput="updateSelectedLayer('y', parseFloat(this.value))" class="w-full bg-studio-900 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">Szerokość (mm)</label>
+                <input type="number" step="0.5" min="2" id="prop-w" oninput="updateSelectedLayer('w', parseFloat(this.value))" class="w-full bg-studio-900 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="text-[10px] text-slate-400">Obrót (°)</label>
+                <select id="prop-rotation" onchange="updateSelectedLayer('rotation', parseInt(this.value))" class="w-full bg-studio-900 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white">
+                  <option value="0">0° (Poziomo)</option>
+                  <option value="90">90° (Grzbiet prawy)</option>
+                  <option value="-90">-90° (Grzbiet lewy)</option>
+                  <option value="180">180°</option>
+                </select>
+              </div>
+            </div>
+            <!-- Szybkie wyrównanie do osi strony -->
+            <div class="flex items-center gap-1 pt-1">
+              <button onclick="centerLayerHorizontally()" class="flex-1 py-1 bg-studio-800 hover:bg-studio-700 rounded text-[11px] text-slate-300">Wyśrodkuj X</button>
+              <button onclick="centerLayerVertically()" class="flex-1 py-1 bg-studio-800 hover:bg-studio-700 rounded text-[11px] text-slate-300">Wyśrodkuj Y</button>
+            </div>
+          </div>
+
+          <!-- Sekcja właściwości TEKSTU -->
+          <div id="text-only-props" class="space-y-3">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Treść tekstu</label>
+              <textarea id="prop-text" rows="4" oninput="updateSelectedLayer('text', this.value)" class="w-full bg-studio-800 border border-studio-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-indigo-500"></textarea>
+            </div>
+
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Krój pisma (Czcionka)</label>
+              <select id="prop-font" onchange="updateSelectedLayer('fontFamily', this.value)" class="w-full bg-studio-800 border border-studio-700 rounded-lg px-2.5 py-1.5 text-xs text-white">
+                <option value="'Inter', sans-serif">Inter (Nowoczesny Sans)</option>
+                <option value="'Space Grotesk', sans-serif">Space Grotesk (Geometryczny)</option>
+                <option value="'Oswald', sans-serif">Oswald (Wysoki / Okładkowy)</option>
+                <option value="'Playfair Display', serif">Playfair Display (Klasyczny Serif)</option>
+                <option value="'JetBrains Mono', monospace">JetBrains Mono (Techniczny / Tracklista)</option>
+              </select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">Rozmiar (pt)</label>
+                <input type="number" id="prop-fontsize" min="4" max="120" step="0.5" oninput="updateSelectedLayer('fontSize', parseFloat(this.value))" class="w-full bg-studio-800 border border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="text-xs text-slate-400 block mb-1">Kolor tekstu</label>
+                <div class="flex items-center gap-1.5">
+                  <input type="color" id="prop-color" oninput="updateSelectedLayer('color', this.value)" class="w-8 h-8 rounded cursor-pointer bg-transparent border-0" />
+                  <input type="text" id="prop-color-hex" onchange="updateSelectedLayer('color', this.value)" class="w-full bg-studio-800 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Styl i wyrównanie tekstu -->
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex bg-studio-800 rounded-lg p-0.5 border border-studio-700">
+                <button id="btn-bold" onclick="toggleLayerBool('bold')" class="px-2.5 py-1 rounded text-xs font-bold text-slate-300 hover:text-white">B</button>
+                <button id="btn-italic" onclick="toggleLayerBool('italic')" class="px-2.5 py-1 rounded text-xs italic text-slate-300 hover:text-white">I</button>
+                <button id="btn-uppercase" onclick="toggleLayerBool('uppercase')" class="px-2 py-1 rounded text-[11px] font-semibold text-slate-300 hover:text-white">AA</button>
+              </div>
+
+              <div class="flex bg-studio-800 rounded-lg p-0.5 border border-studio-700">
+                <button id="btn-align-left" onclick="updateSelectedLayer('align', 'left')" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-left" class="w-3.5 h-3.5"></i></button>
+                <button id="btn-align-center" onclick="updateSelectedLayer('align', 'center')" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-center" class="w-3.5 h-3.5"></i></button>
+                <button id="btn-align-right" onclick="updateSelectedLayer('align', 'right')" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-right" class="w-3.5 h-3.5"></i></button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">Interlinia</label>
+                <input type="number" step="0.05" min="0.8" max="2.5" id="prop-lineheight" oninput="updateSelectedLayer('lineHeight', parseFloat(this.value))" class="w-full bg-studio-800 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white" />
+              </div>
+              <div>
+                <label class="text-[11px] text-slate-400 block mb-1">Odstęp liter (px)</label>
+                <input type="number" step="0.5" min="-2" max="20" id="prop-letterspacing" oninput="updateSelectedLayer('letterSpacing', parseFloat(this.value))" class="w-full bg-studio-800 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Sekcja właściwości OBRAZU -->
+          <div id="image-only-props" class="hidden space-y-3">
+            <div>
+              <label class="text-xs text-slate-400 block mb-1">Wysokość obrazu (mm)</label>
+              <input type="number" step="0.5" min="2" id="prop-img-h" oninput="updateSelectedLayer('h', parseFloat(this.value))" class="w-full bg-studio-800 border border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+            </div>
+            <div>
+              <div class="flex justify-between text-xs text-slate-400 mb-1">
+                <span>Przezroczystość</span>
+                <span id="prop-opacity-val" class="font-mono">100%</span>
+              </div>
+              <input type="range" id="prop-opacity" min="10" max="100" value="100" oninput="updateSelectedLayer('opacity', parseInt(this.value))" class="w-full accent-indigo-500" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- MODAL EKSPORTU PDF DO DRUKU (A4 1:1) -->
+  <div id="pdf-export-modal" class="hidden fixed inset-0 bg-black/75 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-studio-900 border border-studio-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+      <div class="flex items-start justify-between">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="printer" class="w-5 h-5 text-indigo-400"></i>
+            Eksport do druku — Arkusze A4 (1:1)
+          </h2>
+          <p class="text-xs text-slate-400 mt-1">Generuje plik PDF w formacie A4 (210 × 297 mm) w rozdzielczości 300 DPI z zachowaniem dokładnych wymiarów milimetrowych.</p>
+        </div>
+        <button onclick="closePdfModal()" class="text-slate-400 hover:text-white p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 bg-studio-950 p-4 rounded-xl border border-studio-800 text-xs">
+        <label class="flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="font-semibold text-white">Dołącz książeczkę (Booklet 120×120 mm)</div>
+            <div class="text-slate-400 text-[11px]" id="modal-booklet-summary">Impozycja zeszytowa na arkuszach A4 (awers + rewers)</div>
+          </div>
+          <input type="checkbox" id="pdf-include-booklet" checked class="w-4 h-4 rounded text-indigo-600 bg-studio-800 border-studio-600" />
+        </label>
+
+        <div class="h-px bg-studio-800"></div>
+
+        <label class="flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="font-semibold text-white">Dołącz tylną wkładkę (Inlay 151×118 mm)</div>
+            <div class="text-slate-400 text-[11px]">Osobny arkusz A4 z liniami bigowania grzbietów (6.5 mm)</div>
+          </div>
+          <input type="checkbox" id="pdf-include-inlay" checked class="w-4 h-4 rounded text-indigo-600 bg-studio-800 border-studio-600" />
+        </label>
+
+        <div class="h-px bg-studio-800"></div>
+
+        <label class="flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="font-semibold text-white">Znaczniki cięcia (pasery) i linie zgięcia</div>
+            <div class="text-slate-400 text-[11px]">Ułatwiają precyzyjne wycięcie nożykiem lub gilotyną</div>
+          </div>
+          <input type="checkbox" id="pdf-crop-marks" checked class="w-4 h-4 rounded text-indigo-600 bg-studio-800 border-studio-600" />
+        </label>
+
+        <div class="h-px bg-studio-800"></div>
+
+        <label class="flex items-center justify-between cursor-pointer">
+          <div>
+            <div class="font-semibold text-white">Spad drukarski (Bleed +2 mm)</div>
+            <div class="text-slate-400 text-[11px]">Rozszerza tło poza linię cięcia, zapobiegając białym krawędziom</div>
+          </div>
+          <input type="checkbox" id="pdf-bleed" checked class="w-4 h-4 rounded text-indigo-600 bg-studio-800 border-studio-600" />
+        </label>
+      </div>
+
+      <div class="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3 text-[11px] text-amber-200 flex items-start gap-2.5">
+        <i data-lucide="info" class="w-4 h-4 text-amber-400 shrink-0 mt-0.5"></i>
+        <div>
+          <strong>Wskazówka do druku:</strong> W oknie drukowania PDF wybierz skalowanie <strong>„Rozmiar rzeczywisty” (100%)</strong> oraz druk dwustronny z odbiciem wzdłuż <strong>krótkiej krawędzi</strong> (dla rozkładówek poziomych).
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button onclick="closePdfModal()" class="px-4 py-2 rounded-xl bg-studio-800 hover:bg-studio-700 text-xs font-semibold text-slate-300">Anuluj</button>
+        <button id="btn-generate-pdf" onclick="generatePrintPDF()" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white flex items-center gap-2 shadow-lg shadow-indigo-600/30">
+          <i data-lucide="file-check-2" class="w-4 h-4"></i>
+          <span>Generuj i pobierz PDF</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- POWIADOMIENIA TOAST (ZAMIAST ALERT) -->
+  <div id="toast-container" class="fixed bottom-10 right-6 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // STAŁE WYMIARY STANDARDOWE CD JEWEL CASE (W MILIMETRACH)
+    // =========================================================================
+    const BOOKLET_W_MM = 120;
+    const BOOKLET_H_MM = 120;
+
+    const INLAY_TOTAL_W_MM = 151;
+    const INLAY_H_MM = 118;
+    const SPINE_W_MM = 6.5;
+    const BACK_COVER_W_MM = 138; // 6.5 + 138 + 6.5 = 151 mm
+
+    const A4_W_MM = 210;
+    const A4_H_MM = 297;
+
+    // Skala bazowa ekranu: 1 mm = 4.2 px przy zoom = 1.0 (120mm = 504px)
+    const BASE_PX_PER_MM = 4.2;
+
+    // =========================================================================
+    // STAN APLIKACJI
+    // =========================================================================
+    let state = {
+      mode: 'booklet', // 'booklet' | 'inlay' | 'imposition'
+      pageCount: 4,
+      activePageIndex: 0,
+      spreadView: false,
+      zoom: 1.0,
+      showSafeMargin: true,
+      showFoldMarks: true,
+      selectedLayerId: null,
+      pages: [],
+      inlay: null
+    };
+
+    // Tworzy pustą stronę książeczki (120x120mm)
+    function createEmptyBookletPage(index, total) {
+      return {
+        id: 'page-' + Math.random().toString(36).substr(2, 9),
+        bgColor: '#12151f',
+        bgImage: null,
+        bgScale: 100,
+        bgPosX: 50,
+        bgPosY: 50,
+        bgOverlay: 0,
+        layers: []
+      };
+    }
+
+    // Inicjalizacja domyślnego projektu z estetycznym szablonem startowym
+    function initDefaultProject() {
+      state.pageCount = 4;
+      state.pages = Array.from({ length: 4 }, (_, i) => createEmptyBookletPage(i, 4));
+
+      // Strona 1 (Okładka przód)
+      state.pages[0].bgColor = '#0f172a';
+      state.pages[0].layers = [
+        {
+          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          type: 'text',
+          name: 'Artysta',
+          text: 'NOCNY SYGNAŁ',
+          x: 10, y: 14, w: 100, rotation: 0,
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontSize: 11, color: '#818cf8',
+          bold: true, italic: false, uppercase: true,
+          align: 'left', lineHeight: 1.2, letterSpacing: 4
+        },
+        {
+          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          type: 'text',
+          name: 'Tytuł albumu',
+          text: 'ECHA MIASTA\n2026',
+          x: 10, y: 24, w: 100, rotation: 0,
+          fontFamily: "'Oswald', sans-serif",
+          fontSize: 32, color: '#f8fafc',
+          bold: true, italic: false, uppercase: true,
+          align: 'left', lineHeight: 1.05, letterSpacing: 1
+        },
+        {
+          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          type: 'text',
+          name: 'Numer katalogowy',
+          text: 'STEREO • CD-001 • COMPACT DISC DIGITAL AUDIO',
+          x: 10, y: 107, w: 100, rotation: 0,
+          fontFamily: "'JetBrains Mono', monospace",
+          fontSize: 6.5, color: '#94a3b8',
+          bold: false, italic: false, uppercase: true,
+          align: 'left', lineHeight: 1.2, letterSpacing: 1
+        }
+      ];
+
+      // Strona 2 (Wnętrze lewa)
+      state.pages[1].bgColor = '#141926';
+      state.pages[1].layers = [
+        {
+          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          type: 'text',
+          name: 'Podziękowania / Info',
+          text: 'Nagrano i zmiksowano w Studio Północ.\nProdukcja muzyczna: Jan Kowalski\nMastering: Anna Nowak\n\nDziękujemy wszystkim słuchaczom za wsparcie fizycznych wydań na płycie CD.',
+          x: 12, y: 18, w: 96, rotation: 0,
+          fontFamily: "'Inter', sans-serif",
+          fontSize: 8.5, color: '#cbd5e1',
+          bold: false, italic: false, uppercase: false,
+          align: 'left', lineHeight: 1.5, letterSpacing: 0
+        }
+      ];
+
+      // Strona 3 (Wnętrze prawa)
+      state.pages[2].bgColor = '#141926';
+      state.pages[2].layers = [
+        {
+          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          type: 'text',
+          name: 'Teksty utworów',
+          text: '01. INTRO (ŚWIT)\nBudzą się światła nad rzeką,\nmiasto oddycha nowym rytmem...\n\n02. NOCNY SYGNAŁ\nFale radiowe niosą nasz głos\nprzez puste ulice do rana.',
+          x: 12, y: 18, w: 96, rotation: 0,
+          fontFamily: "'Playfair Display', serif",
+          fontSize: 9, color: '#e2e8f0',
+          bold: false, italic: true, uppercase: false,
+          align: 'left', lineHeight: 1.45, letterSpacing: 0
+        }
+      ];
+
+      // Strona 4 (Tył książeczki)
+      state.pages[3].bgColor = '#0f172a';
+      state.pages[3].layers = [
+        {
+          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          type: 'text',
+          name: 'Kredyty tył książeczki',
+          text: 'NOCNY SYGNAŁ — ECHA MIASTA\n\n© 2026 WSZYSTKIE PRAWA ZASTRZEŻONE.\nZAIKS / BIEM • MADE IN POLAND',
+          x: 15, y: 92, w: 90, rotation: 0,
+          fontFamily: "'JetBrains Mono', monospace",
+          fontSize: 7, color: '#94a3b8',
+          bold: false, italic: false, uppercase: true,
+          align: 'center', lineHeight: 1.4, letterSpacing: 1
+        }
+      ];
+
+      // Tylna wkładka (Inlay 151x118mm)
+      state.inlay = {
+        id: 'inlay-main',
+        bgColor: '#0f172a',
+        bgImage: null,
+        bgScale: 100,
+        bgPosX: 50,
+        bgPosY: 50,
+        bgOverlay: 0,
+        layers: [
+          // Lewy grzbiet (X: 0..6.5mm)
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 7),
+            type: 'text',
+            name: 'Lewy grzbiet',
+            text: 'NOCNY SYGNAŁ — ECHA MIASTA   [CD-001]',
+            x: -36.75, y: 56.5, w: 80, rotation: -90,
+            fontFamily: "'Space Grotesk', sans-serif",
+            fontSize: 7.5, color: '#f8fafc',
+            bold: true, italic: false, uppercase: true,
+            align: 'center', lineHeight: 1.1, letterSpacing: 1
+          },
+          // Prawy grzbiet (X: 144.5..151mm)
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 7),
+            type: 'text',
+            name: 'Prawy grzbiet',
+            text: 'NOCNY SYGNAŁ — ECHA MIASTA   [CD-001]',
+            x: 107.75, y: 56.5, w: 80, rotation: 90,
+            fontFamily: "'Space Grotesk', sans-serif",
+            fontSize: 7.5, color: '#f8fafc',
+            bold: true, italic: false, uppercase: true,
+            align: 'center', lineHeight: 1.1, letterSpacing: 1
+          },
+          // Tytuł na tyle
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 7),
+            type: 'text',
+            name: 'Nagłówek tyłu',
+            text: 'ECHA MIASTA — LISTA UTWORÓW',
+            x: 16, y: 12, w: 119, rotation: 0,
+            fontFamily: "'Oswald', sans-serif",
+            fontSize: 13, color: '#818cf8',
+            bold: true, italic: false, uppercase: true,
+            align: 'left', lineHeight: 1.2, letterSpacing: 1.5
+          },
+          // Tracklista
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 7),
+            type: 'text',
+            name: 'Tracklista',
+            text: '01. INTRO (ŚWIT) ........................ 02:14\n02. NOCNY SYGNAŁ ........................ 04:08\n03. NEONOWE PRZEJŚCIE ................... 03:45\n04. BETON I DESZCZ ...................... 05:12\n05. OSTATNI POCIĄG ...................... 03:59\n06. HORYZONT ZDARZEŃ .................... 04:31\n07. CISZA PRZED BURZĄ ................... 02:50\n08. ECHA MIASTA (FINAŁ) ................. 06:18',
+            x: 16, y: 26, w: 119, rotation: 0,
+            fontFamily: "'JetBrains Mono', monospace",
+            fontSize: 8.5, color: '#f1f5f9',
+            bold: false, italic: false, uppercase: false,
+            align: 'left', lineHeight: 1.65, letterSpacing: 0.3
+          },
+          // Stopka prawna
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 7),
+            type: 'text',
+            name: 'Stopka wydawcy',
+            text: '℗ & © 2026 NOCNY SYGNAŁ RECORDS. KOPIOWANIE I PUBLICZNE ODTWARZANIE BEZ ZEZWOLENIA ZABRONIONE.',
+            x: 16, y: 103, w: 119, rotation: 0,
+            fontFamily: "'Inter', sans-serif",
+            fontSize: 6, color: '#94a3b8',
+            bold: false, italic: false, uppercase: true,
+            align: 'left', lineHeight: 1.3, letterSpacing: 0.5
+          }
+        ]
+      };
+    }
+
+    // =========================================================================
+    // POMOCNICZE FUNKCJE NAZEWNICTWA I IMPOSYCJI
+    // =========================================================================
+    function getBookletPageRoleName(index, total) {
+      if (index === 0) return `Str. 1 (Okładka przód)`;
+      if (index === total - 1) return `Str. ${total} (Okładka tył)`;
+      return `Str. ${index + 1} (Wnętrze)`;
+    }
+
+    // Oblicza rozkładówki edycyjne (np. [0], [1,2], [3] dla 4 stron)
+    function getEditorialSpreads(total) {
+      const spreads = [];
+      spreads.push([0]); // Okładka przód solo
+      for (let i = 1; i < total - 1; i += 2) {
+        if (i + 1 < total - 1) {
+          spreads.push([i, i + 1]);
+        } else {
+          spreads.push([i]);
+        }
+      }
+      if (total > 1) {
+        spreads.push([total - 1]); // Tył książeczki solo
+      }
+      return spreads;
+    }
+
+    // Oblicza impozycję drukarską (Saddle-Stitch / Zeszytową) na arkusze A4
+    // Zwraca tablicę arkuszy: { sheetNumber, side: 'Awers (Przód)' | 'Rewers (Tył)', leftPageIdx, rightPageIdx }
+    function calculateBookletImposition(total) {
+      if (total === 2) {
+        // Pojedyncza karta 120x120mm drukowana dwustronnie (przód str. 1, tył str. 2)
+        return [
+          { sheetNumber: 1, side: 'Awers (Przód karty)', single: true, pageIdx: 0 },
+          { sheetNumber: 1, side: 'Rewers (Tył karty)', single: true, pageIdx: 1 }
+        ];
+      }
+
+      if (total === 6) {
+        // 6 stron: harmonijka / 3 panele po 120mm (360mm) nie mieści się w poziomie na A4 (297mm),
+        // więc standardowo układa się jako 1 rozkładówka 4-stronicowa + 1 wkładka 2-stronicowa
+        return [
+          { sheetNumber: 1, side: 'Awers arkusza 1', leftPageIdx: 5, rightPageIdx: 0 },
+          { sheetNumber: 1, side: 'Rewers arkusza 1', leftPageIdx: 1, rightPageIdx: 4 },
+          { sheetNumber: 2, side: 'Awers arkusza 2 (wklejka)', single: true, pageIdx: 2 },
+          { sheetNumber: 2, side: 'Rewers arkusza 2 (wklejka)', single: true, pageIdx: 3 }
+        ];
+      }
+
+      // Standardowa impozycja zeszytowa (Saddle-Stitch) dla wielokrotności 4 (4, 8, 12, 16)
+      const sheetsCount = total / 4;
+      const sheets = [];
+      for (let s = 0; s < sheetsCount; s++) {
+        const outerLeft = total - 1 - (s * 2);
+        const outerRight = s * 2;
+        const innerLeft = (s * 2) + 1;
+        const innerRight = total - 2 - (s * 2);
+
+        sheets.push({
+          sheetNumber: s + 1,
+          side: `Arkusz ${s + 1} — Awers (Zewnętrzny)`,
+          leftPageIdx: outerLeft,
+          rightPageIdx: outerRight
+        });
+        sheets.push({
+          sheetNumber: s + 1,
+          side: `Arkusz ${s + 1} — Rewers (Wewnętrzny)`,
+          leftPageIdx: innerLeft,
+          rightPageIdx: innerRight
+        });
+      }
+      return sheets;
+    }
+
+    function getActiveSurface() {
+      if (state.mode === 'inlay') return state.inlay;
+      return state.pages[state.activePageIndex];
+    }
+
+    // =========================================================================
+    // ZARZĄDZANIE TRYBAMI, STRONAMI I WARSTWAMI
+    // =========================================================================
+    function setMode(newMode) {
+      state.mode = newMode;
+      state.selectedLayerId = null;
+
+      // Aktualizacja przycisków w nagłówku
+      ['booklet', 'inlay', 'imposition'].forEach(m => {
+        const btn = document.getElementById('tab-' + m);
+        if (m === newMode) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-white';
+        }
+      });
+
+      // Widoczność paneli lewej kolumny
+      document.getElementById('booklet-pages-panel').classList.toggle('hidden', newMode === 'inlay');
+      document.getElementById('inlay-info-panel').classList.toggle('hidden', newMode !== 'inlay');
+      document.getElementById('spread-toggle-wrap').classList.toggle('hidden', newMode !== 'booklet');
+
+      renderAll();
+    }
+
+    function changeBookletPageCount(newCount) {
+      const oldPages = [...state.pages];
+      if (newCount > oldPages.length) {
+        for (let i = oldPages.length; i < newCount; i++) {
+          oldPages.push(createEmptyBookletPage(i, newCount));
+        }
+      } else if (newCount < oldPages.length) {
+        oldPages.length = newCount;
+      }
+      state.pages = oldPages;
+      state.pageCount = newCount;
+      if (state.activePageIndex >= newCount) {
+        state.activePageIndex = newCount - 1;
+      }
+      state.selectedLayerId = null;
+      showToast(`Zmieniono objętość książeczki na ${newCount} stron.`);
+      renderAll();
+    }
+
+    function selectBookletPage(idx) {
+      state.activePageIndex = idx;
+      state.selectedLayerId = null;
+      if (state.mode === 'imposition') {
+        setMode('booklet');
+        return;
+      }
+      renderAll();
+    }
+
+    function toggleSpreadView(checked) {
+      state.spreadView = checked;
+      renderWorkspace();
+    }
+
+    function toggleGuides() {
+      state.showSafeMargin = document.getElementById('guides-safe-checkbox').checked;
+      state.showFoldMarks = document.getElementById('guides-fold-checkbox').checked;
+      renderWorkspace();
+    }
+
+    function adjustZoom(delta) {
+      state.zoom = Math.max(0.4, Math.min(2.2, +(state.zoom + delta).toFixed(2)));
+      document.getElementById('zoom-level-label').textContent = Math.round(state.zoom * 100) + '%';
+      renderWorkspace();
+    }
+
+    function resetZoom() {
+      state.zoom = 1.0;
+      document.getElementById('zoom-level-label').textContent = '100%';
+      renderWorkspace();
+    }
+
+    // Dodawanie warstw tekstowych
+    function addTextLayer(presetType) {
+      if (state.mode === 'imposition') setMode('booklet');
+      const surface = getActiveSurface();
+      let layer = {
+        id: 'l-' + Math.random().toString(36).substr(2, 8),
+        type: 'text',
+        name: 'Tekst',
+        text: 'NOWY TEKST',
+        x: 20, y: 50, w: 80, rotation: 0,
+        fontFamily: "'Inter', sans-serif",
+        fontSize: 14, color: '#ffffff',
+        bold: true, italic: false, uppercase: false,
+        align: 'center', lineHeight: 1.2, letterSpacing: 0
+      };
+
+      if (presetType === 'tracklist') {
+        layer.name = 'Tracklista';
+        layer.text = '01. UTWÓR PIERWSZY ......... 03:42\n02. UTWÓR DRUGI ........... 04:15\n03. UTWÓR TRZECI .......... 03:58';
+        layer.fontFamily = "'JetBrains Mono', monospace";
+        layer.fontSize = 8.5;
+        layer.bold = false;
+        layer.align = 'left';
+        layer.lineHeight = 1.6;
+        layer.x = 15;
+        layer.y = 30;
+        layer.w = 90;
+      } else if (presetType === 'spine') {
+        layer.name = 'Tekst grzbietu';
+        layer.text = 'ARTYSTA — TYTUŁ ALBUMU   [CD-001]';
+        layer.fontSize = 7.5;
+        layer.rotation = -90;
+        layer.uppercase = true;
+        layer.letterSpacing = 1;
+        layer.w = 80;
+        layer.x = state.mode === 'inlay' ? -36.75 : 10;
+        layer.y = 56.5;
+      }
+
+      surface.layers.push(layer);
+      state.selectedLayerId = layer.id;
+      renderAll();
+    }
+
+    // Dodawanie warstwy graficznej
+    function addImageLayer(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (state.mode === 'imposition') setMode('booklet');
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const aspect = img.height / img.width;
+          const defaultW = 40;
+          const surface = getActiveSurface();
+          const layer = {
+            id: 'l-' + Math.random().toString(36).substr(2, 8),
+            type: 'image',
+            name: file.name.slice(0, 18),
+            src: e.target.result,
+            x: 40, y: 40,
+            w: defaultW,
+            h: +(defaultW * aspect).toFixed(1),
+            rotation: 0,
+            opacity: 100
+          };
+          surface.layers.push(layer);
+          state.selectedLayerId = layer.id;
+          renderAll();
+          showToast('Dodano grafikę na arkusz.');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    // Aktualizacja tła strony
+    function updatePageBackground(prop, value) {
+      const surface = getActiveSurface();
+      surface[prop] = value;
+      renderAll();
+    }
+
+    function uploadPageBgImage(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const surface = getActiveSurface();
+        surface.bgImage = e.target.result;
+        surface.bgScale = 100;
+        surface.bgPosX = 50;
+        surface.bgPosY = 50;
+        renderAll();
+        showToast('Ustawiono grafikę tła.');
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function removePageBgImage() {
+      const surface = getActiveSurface();
+      surface.bgImage = null;
+      renderAll();
+    }
+
+    // Edycja wybranej warstwy
+    function getSelectedLayer() {
+      const surface = getActiveSurface();
+      if (!surface) return null;
+      return surface.layers.find(l => l.id === state.selectedLayerId) || null;
+    }
+
+    function selectLayer(id, pageIdx = null) {
+      if (pageIdx !== null && state.mode === 'booklet') {
+        state.activePageIndex = pageIdx;
+      }
+      state.selectedLayerId = id;
+      renderAll();
+    }
+
+    function deselectIfBackdrop(e) {
+      if (e.target.id === 'canvas-viewport' || e.target.id === 'workspace-stage') {
+        state.selectedLayerId = null;
+        renderAll();
+      }
+    }
+
+    function updateSelectedLayer(prop, value) {
+      const layer = getSelectedLayer();
+      if (!layer) return;
+      if (typeof value === 'number' && isNaN(value)) return;
+      layer[prop] = value;
+      renderWorkspace();
+      renderInspector();
+    }
+
+    function toggleLayerBool(prop) {
+      const layer = getSelectedLayer();
+      if (!layer) return;
+      layer[prop] = !layer[prop];
+      renderAll();
+    }
+
+    function deleteSelectedLayer() {
+      const surface = getActiveSurface();
+      surface.layers = surface.layers.filter(l => l.id !== state.selectedLayerId);
+      state.selectedLayerId = null;
+      renderAll();
+    }
+
+    function duplicateSelectedLayer() {
+      const surface = getActiveSurface();
+      const layer = getSelectedLayer();
+      if (!layer) return;
+      const copy = JSON.parse(JSON.stringify(layer));
+      copy.id = 'l-' + Math.random().toString(36).substr(2, 8);
+      copy.name = layer.name + ' (kopia)';
+      copy.x += 5;
+      copy.y += 5;
+      surface.layers.push(copy);
+      state.selectedLayerId = copy.id;
+      renderAll();
+    }
+
+    function centerLayerHorizontally() {
+      const layer = getSelectedLayer();
+      if (!layer) return;
+      const surfaceW = state.mode === 'inlay' ? INLAY_TOTAL_W_MM : BOOKLET_W_MM;
+      layer.x = +((surfaceW - layer.w) / 2).toFixed(1);
+      renderAll();
+    }
+
+    function centerLayerVertically() {
+      const layer = getSelectedLayer();
+      if (!layer) return;
+      const surfaceH = state.mode === 'inlay' ? INLAY_H_MM : BOOKLET_H_MM;
+      const approxH = layer.type === 'image' ? layer.h : 10;
+      layer.y = +((surfaceH - approxH) / 2).toFixed(1);
+      renderAll();
+    }
+
+    function moveLayerOrder(id, dir) {
+      const surface = getActiveSurface();
+      const idx = surface.layers.findIndex(l => l.id === id);
+      if (idx === -1) return;
+      const targetIdx = idx + dir;
+      if (targetIdx < 0 || targetIdx >= surface.layers.length) return;
+      const temp = surface.layers[idx];
+      surface.layers[idx] = surface.layers[targetIdx];
+      surface.layers[targetIdx] = temp;
+      renderAll();
+    }
+
+    // =========================================================================
+    // PRZECIĄGANIE ELEMENTÓW MYSZĄ W MILIMETRACH (DRAG & DROP)
+    // =========================================================================
+    let dragState = null;
+
+    function startDragLayer(e, layerId, pageIdx = null) {
+      e.stopPropagation();
+      if (pageIdx !== null && state.mode === 'booklet' && state.activePageIndex !== pageIdx) {
+        state.activePageIndex = pageIdx;
+      }
+      state.selectedLayerId = layerId;
+      const layer = getSelectedLayer();
+      if (!layer) return;
+
+      dragState = {
+        layerId,
+        startMouseX: e.clientX,
+        startMouseY: e.clientY,
+        origX: layer.x,
+        origY: layer.y
+      };
+
+      renderLayersList();
+      renderInspector();
+      highlightSelectedElementDOM();
+    }
+
+    window.addEventListener('mousemove', (e) => {
+      // Aktualizacja współrzędnych kursora względem aktywnego arkusza
+      const activeCard = document.querySelector('[data-active-surface="true"]');
+      if (activeCard) {
+        const rect = activeCard.getBoundingClientRect();
+        const pxPerMm = BASE_PX_PER_MM * state.zoom;
+        const mmX = ((e.clientX - rect.left) / pxPerMm).toFixed(1);
+        const mmY = ((e.clientY - rect.top) / pxPerMm).toFixed(1);
+        document.getElementById('cursor-coords-mm').textContent = `X: ${mmX} mm | Y: ${mmY} mm`;
+      }
+
+      if (!dragState) return;
+      const layer = getSelectedLayer();
+      if (!layer) return;
+
+      const pxPerMm = BASE_PX_PER_MM * state.zoom;
+      const dxMm = (e.clientX - dragState.startMouseX) / pxPerMm;
+      const dyMm = (e.clientY - dragState.startMouseY) / pxPerMm;
+
+      layer.x = +(dragState.origX + dxMm).toFixed(1);
+      layer.y = +(dragState.origY + dyMm).toFixed(1);
+
+      const el = document.getElementById('dom-layer-' + layer.id);
+      if (el) {
+        el.style.left = (layer.x * pxPerMm) + 'px';
+        el.style.top = (layer.y * pxPerMm) + 'px';
+      }
+      document.getElementById('prop-x').value = layer.x;
+      document.getElementById('prop-y').value = layer.y;
+    });
+
+    window.addEventListener('mouseup', () => {
+      if (dragState) {
+        dragState = null;
+        renderThumbnails();
+      }
+    });
+
+    // Obsługa strzałek na klawiaturze do precyzyjnego przesuwania co 0.5 mm
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+      const layer = getSelectedLayer();
+      if (!layer) return;
+
+      const step = e.shiftKey ? 2.0 : 0.5;
+      let moved = false;
+      if (e.key === 'ArrowLeft') { layer.x = +(layer.x - step).toFixed(1); moved = true; }
+      if (e.key === 'ArrowRight') { layer.x = +(layer.x + step).toFixed(1); moved = true; }
+      if (e.key === 'ArrowUp') { layer.y = +(layer.y - step).toFixed(1); moved = true; }
+      if (e.key === 'ArrowDown') { layer.y = +(layer.y + step).toFixed(1); moved = true; }
+      if (e.key === 'Delete' || e.key === 'Backspace') {
+        deleteSelectedLayer();
+        return;
+      }
+
+      if (moved) {
+        e.preventDefault();
+        renderWorkspace();
+        renderInspector();
+      }
+    });
+
+    // =========================================================================
+    // RENDEROWANIE INTERFEJSU (MINIATURY, WARSTWY, PŁÓTNO, INSPEKTOR)
+    // =========================================================================
+    function renderAll() {
+      renderThumbnails();
+      renderLayersList();
+      renderWorkspace();
+      renderInspector();
+      lucide.createIcons();
+    }
+
+    function renderThumbnails() {
+      const container = document.getElementById('pages-thumbnails');
+      container.innerHTML = '';
+
+      state.pages.forEach((page, idx) => {
+        const isActive = idx === state.activePageIndex && state.mode === 'booklet';
+        const card = document.createElement('button');
+        card.onclick = () => selectBookletPage(idx);
+        card.className = `p-2 rounded-xl border text-left transition flex flex-col gap-1.5 ${
+          isActive
+            ? 'bg-indigo-600/20 border-indigo-500 ring-1 ring-indigo-500'
+            : 'bg-studio-850 border-studio-800 hover:border-studio-600'
+        }`;
+
+        // Podgląd proporcji 1:1
+        const preview = document.createElement('div');
+        preview.className = 'w-full aspect-square rounded-lg overflow-hidden relative border border-white/10 flex items-center justify-center';
+        preview.style.backgroundColor = page.bgColor;
+        if (page.bgImage) {
+          preview.style.backgroundImage = `url(${page.bgImage})`;
+          preview.style.backgroundSize = 'cover';
+          preview.style.backgroundPosition = 'center';
+        }
+        preview.innerHTML = `<span class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-black/60 text-white backdrop-blur-sm">${idx + 1}</span>`;
+
+        const label = document.createElement('div');
+        label.className = 'text-[10px] font-medium truncate w-full ' + (isActive ? 'text-indigo-200' : 'text-slate-400');
+        label.textContent = getBookletPageRoleName(idx, state.pageCount);
+
+        card.appendChild(preview);
+        card.appendChild(label);
+        container.appendChild(card);
+      });
+    }
+
+    function renderLayersList() {
+      const list = document.getElementById('layers-list');
+      const surface = getActiveSurface();
+      list.innerHTML = '';
+
+      if (!surface || state.mode === 'imposition') {
+        document.getElementById('layer-count-badge').textContent = '-';
+        return;
+      }
+
+      document.getElementById('layer-count-badge').textContent = surface.layers.length;
+
+      // Wyświetlamy od najwyższej warstwy
+      [...surface.layers].reverse().forEach((layer) => {
+        const isSelected = layer.id === state.selectedLayerId;
+        const item = document.createElement('div');
+        item.onclick = () => selectLayer(layer.id);
+        item.className = `px-2.5 py-2 rounded-lg border text-xs flex items-center justify-between gap-2 cursor-pointer transition ${
+          isSelected
+            ? 'bg-indigo-600/20 border-indigo-500 text-white'
+            : 'bg-studio-850 border-studio-800 text-slate-300 hover:bg-studio-800'
+        }`;
+
+        const iconName = layer.type === 'image' ? 'image' : 'type';
+        const displayTitle = layer.type === 'text'
+          ? (layer.text.split('\n')[0].slice(0, 22) || layer.name)
+          : layer.name;
+
+        item.innerHTML = `
+          <div class="flex items-center gap-2 truncate">
+            <i data-lucide="${iconName}" class="w-3.5 h-3.5 shrink-0 ${isSelected ? 'text-indigo-400' : 'text-slate-400'}"></i>
+            <span class="truncate font-medium">${escapeHtml(displayTitle)}</span>
+          </div>
+          <div class="flex items-center gap-0.5 shrink-0">
+            <button onclick="event.stopPropagation(); moveLayerOrder('${layer.id}', 1)" class="p-1 hover:text-white text-slate-500" title="Przesuń wyżej">
+              <i data-lucide="chevron-up" class="w-3 h-3"></i>
+            </button>
+            <button onclick="event.stopPropagation(); moveLayerOrder('${layer.id}', -1)" class="p-1 hover:text-white text-slate-500" title="Przesuń niżej">
+              <i data-lucide="chevron-down" class="w-3 h-3"></i>
+            </button>
+          </div>
+        `;
+        list.appendChild(item);
+      });
+    }
+
+    // Buduje element DOM dla pojedynczej strony książeczki lub wkładki
+    function buildSurfaceDOM(surface, widthMm, heightMm, options = {}) {
+      const pxPerMm = BASE_PX_PER_MM * state.zoom * (options.scaleMultiplier || 1);
+      const wPx = widthMm * pxPerMm;
+      const hPx = heightMm * pxPerMm;
+
+      const wrapper = document.createElement('div');
+      wrapper.className = 'relative shrink-0 canvas-shadow transition-shadow';
+      wrapper.style.width = wPx + 'px';
+      wrapper.style.height = hPx + 'px';
+      wrapper.style.backgroundColor = surface.bgColor;
+      if (options.isActiveSurface) {
+        wrapper.setAttribute('data-active-surface', 'true');
+      }
+
+      // Obraz tła
+      if (surface.bgImage) {
+        const bgDiv = document.createElement('div');
+        bgDiv.className = 'absolute inset-0 pointer-events-none';
+        bgDiv.style.backgroundImage = `url(${surface.bgImage})`;
+        bgDiv.style.backgroundSize = `${surface.bgScale || 100}%`;
+        bgDiv.style.backgroundPosition = `${surface.bgPosX ?? 50}% ${surface.bgPosY ?? 50}%`;
+        bgDiv.style.backgroundRepeat = 'no-repeat';
+        wrapper.appendChild(bgDiv);
+      }
+
+      // Nakładka przyciemniająca tło
+      if (surface.bgOverlay > 0) {
+        const ov = document.createElement('div');
+        ov.className = 'absolute inset-0 pointer-events-none';
+        ov.style.backgroundColor = `rgba(0,0,0,${surface.bgOverlay / 100})`;
+        wrapper.appendChild(ov);
+      }
+
+      // Warstwy elementów (tekst / grafika)
+      const layersContainer = document.createElement('div');
+      layersContainer.className = 'absolute inset-0 overflow-hidden';
+
+      surface.layers.forEach((layer) => {
+        const el = document.createElement('div');
+        if (!options.readOnly) {
+          el.id = 'dom-layer-' + layer.id;
+        }
+        const isSelected = !options.readOnly && layer.id === state.selectedLayerId && options.isActiveSurface;
+
+        el.style.position = 'absolute';
+        el.style.left = (layer.x * pxPerMm) + 'px';
+        el.style.top = (layer.y * pxPerMm) + 'px';
+        el.style.width = (layer.w * pxPerMm) + 'px';
+        el.style.transform = `rotate(${layer.rotation || 0}deg)`;
+        el.style.transformOrigin = 'center center';
+        el.style.cursor = options.readOnly ? 'default' : 'move';
+
+        if (isSelected) {
+          el.style.outline = '1.5px solid #6366f1';
+          el.style.backgroundColor = 'rgba(99, 102, 241, 0.08)';
+        } else if (!options.readOnly) {
+          el.className = 'hover:outline hover:outline-1 hover:outline-dashed hover:outline-white/40';
+        }
+
+        if (layer.type === 'text') {
+          // Przeliczenie pt na px zgodnie ze skalą mm (1 pt = 0.352778 mm)
+          const fontSizePx = layer.fontSize * 0.352778 * pxPerMm;
+          el.style.fontFamily = layer.fontFamily;
+          el.style.fontSize = fontSizePx + 'px';
+          el.style.color = layer.color;
+          el.style.fontWeight = layer.bold ? '700' : '400';
+          el.style.fontStyle = layer.italic ? 'italic' : 'normal';
+          el.style.textTransform = layer.uppercase ? 'uppercase' : 'none';
+          el.style.textAlign = layer.align || 'left';
+          el.style.lineHeight = layer.lineHeight || 1.2;
+          el.style.letterSpacing = ((layer.letterSpacing || 0) * 0.25 * pxPerMm) + 'px';
+          el.style.whiteSpace = 'pre-wrap';
+          el.style.wordBreak = 'break-word';
+          el.textContent = layer.text;
+        } else if (layer.type === 'image') {
+          el.style.height = (layer.h * pxPerMm) + 'px';
+          el.style.opacity = (layer.opacity ?? 100) / 100;
+          const img = document.createElement('img');
+          img.src = layer.src;
+          img.className = 'w-full h-full object-contain pointer-events-none';
+          el.appendChild(img);
+        }
+
+        if (!options.readOnly) {
+          el.onmousedown = (e) => startDragLayer(e, layer.id, options.pageIdx ?? null);
+        }
+
+        layersContainer.appendChild(el);
+      });
+
+      wrapper.appendChild(layersContainer);
+
+      // LINIE POMOCNICZE (Margines bezpieczeństwa 3mm, Linie zgięcia grzbietów, Znaczniki cięcia)
+      if (state.showSafeMargin && !options.hideGuides) {
+        const marginPx = 3 * pxPerMm;
+        const safeBox = document.createElement('div');
+        safeBox.className = 'absolute pointer-events-none border border-dashed border-cyan-400/45';
+        safeBox.style.left = marginPx + 'px';
+        safeBox.style.top = marginPx + 'px';
+        safeBox.style.right = marginPx + 'px';
+        safeBox.style.bottom = marginPx + 'px';
+        wrapper.appendChild(safeBox);
+      }
+
+      // Specjalne linie zgięcia dla tylnej wkładki (6.5mm lewy i prawy grzbiet)
+      if (options.isInlay && state.showFoldMarks && !options.hideGuides) {
+        const spinePx = SPINE_W_MM * pxPerMm;
+        const leftFold = document.createElement('div');
+        leftFold.className = 'absolute top-0 bottom-0 pointer-events-none border-r border-dashed border-amber-400/80';
+        leftFold.style.left = spinePx + 'px';
+        wrapper.appendChild(leftFold);
+
+        const rightFold = document.createElement('div');
+        rightFold.className = 'absolute top-0 bottom-0 pointer-events-none border-l border-dashed border-amber-400/80';
+        rightFold.style.right = spinePx + 'px';
+        wrapper.appendChild(rightFold);
+      }
+
+      // Znaczniki cięcia (pasery narożne)
+      if (state.showFoldMarks && !options.hideGuides) {
+        const cropLen = 5 * pxPerMm;
+        const corners = [
+          `top:0; left:-${cropLen}px; width:${cropLen}px; height:1px;`,
+          `top:-${cropLen}px; left:0; width:1px; height:${cropLen}px;`,
+          `top:0; right:-${cropLen}px; width:${cropLen}px; height:1px;`,
+          `top:-${cropLen}px; right:0; width:1px; height:${cropLen}px;`,
+          `bottom:0; left:-${cropLen}px; width:${cropLen}px; height:1px;`,
+          `bottom:-${cropLen}px; left:0; width:1px; height:${cropLen}px;`,
+          `bottom:0; right:-${cropLen}px; width:${cropLen}px; height:1px;`,
+          `bottom:-${cropLen}px; right:0; width:1px; height:${cropLen}px;`
+        ];
+        corners.forEach(css => {
+          const mark = document.createElement('div');
+          mark.className = 'absolute bg-slate-400/70 pointer-events-none';
+          mark.style.cssText = css;
+          wrapper.appendChild(mark);
+        });
+      }
+
+      return wrapper;
+    }
+
+    function highlightSelectedElementDOM() {
+      renderWorkspace();
+    }
+
+    function renderWorkspace() {
+      const stage = document.getElementById('workspace-stage');
+      stage.innerHTML = '';
+
+      if (state.mode === 'booklet') {
+        const label = document.getElementById('active-surface-label');
+        label.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-500"></span> ${getBookletPageRoleName(state.activePageIndex, state.pageCount)} — 120 × 120 mm`;
+
+        if (!state.spreadView) {
+          // Pojedyncza strona 120x120 mm
+          const container = document.createElement('div');
+          container.className = 'flex flex-col items-center gap-3';
+          const surfaceEl = buildSurfaceDOM(state.pages[state.activePageIndex], BOOKLET_W_MM, BOOKLET_H_MM, {
+            isActiveSurface: true,
+            pageIdx: state.activePageIndex
+          });
+          container.appendChild(surfaceEl);
+
+          const dimCaption = document.createElement('div');
+          dimCaption.className = 'text-[11px] font-mono text-slate-400';
+          dimCaption.textContent = '120.0 mm × 120.0 mm (Standard CD Front Booklet)';
+          container.appendChild(dimCaption);
+          stage.appendChild(container);
+        } else {
+          // Widok rozkładówki (2 strony obok siebie)
+          const spreads = getEditorialSpreads(state.pageCount);
+          const currentSpread = spreads.find(sp => sp.includes(state.activePageIndex)) || [state.activePageIndex];
+
+          const spreadRow = document.createElement('div');
+          spreadRow.className = 'flex items-center justify-center relative';
+
+          currentSpread.forEach((pIdx, i) => {
+            const col = document.createElement('div');
+            col.className = 'flex flex-col items-center gap-2';
+            const surfaceEl = buildSurfaceDOM(state.pages[pIdx], BOOKLET_W_MM, BOOKLET_H_MM, {
+              isActiveSurface: pIdx === state.activePageIndex,
+              pageIdx: pIdx
+            });
+            surfaceEl.onclick = () => {
+              if (state.activePageIndex !== pIdx) {
+                state.activePageIndex = pIdx;
+                renderAll();
+              }
+            };
+            col.appendChild(surfaceEl);
+
+            const cap = document.createElement('div');
+            cap.className = 'text-[11px] font-mono ' + (pIdx === state.activePageIndex ? 'text-indigo-400 font-bold' : 'text-slate-400');
+            cap.textContent = getBookletPageRoleName(pIdx, state.pageCount);
+            col.appendChild(cap);
+
+            spreadRow.appendChild(col);
+
+            // Linia bigowania (zgięcia) pomiędzy stronami rozkładówki
+            if (i === 0 && currentSpread.length === 2) {
+              const foldLine = document.createElement('div');
+              foldLine.className = 'w-px self-stretch bg-amber-400/70 border-r border-dashed border-amber-300 z-10';
+              spreadRow.appendChild(foldLine);
+            }
+          });
+
+          stage.appendChild(spreadRow);
+        }
+      } else if (state.mode === 'inlay') {
+        const label = document.getElementById('active-surface-label');
+        label.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-500"></span> Tylna wkładka (Back Inlay) — 151 × 118 mm`;
+
+        const container = document.createElement('div');
+        container.className = 'flex flex-col items-center gap-3';
+
+        // Etykiety stref (Lewy grzbiet 6.5mm | Tył 138mm | Prawy grzbiet 6.5mm)
+        const pxPerMm = BASE_PX_PER_MM * state.zoom;
+        const headerGuides = document.createElement('div');
+        headerGuides.className = 'flex text-[10px] font-mono text-slate-400 text-center';
+        headerGuides.style.width = (INLAY_TOTAL_W_MM * pxPerMm) + 'px';
+        headerGuides.innerHTML = `
+          <div style="width:${SPINE_W_MM * pxPerMm}px" class="text-amber-400 truncate" title="Lewy grzbiet 6.5mm">6.5</div>
+          <div style="width:${BACK_COVER_W_MM * pxPerMm}px" class="text-indigo-300">Tył pudełka (138.0 mm)</div>
+          <div style="width:${SPINE_W_MM * pxPerMm}px" class="text-amber-400 truncate" title="Prawy grzbiet 6.5mm">6.5</div>
+        `;
+        container.appendChild(headerGuides);
+
+        const surfaceEl = buildSurfaceDOM(state.inlay, INLAY_TOTAL_W_MM, INLAY_H_MM, {
+          isActiveSurface: true,
+          isInlay: true
+        });
+        container.appendChild(surfaceEl);
+
+        const dimCaption = document.createElement('div');
+        dimCaption.className = 'text-[11px] font-mono text-slate-400';
+        dimCaption.textContent = '151.0 mm × 118.0 mm (Grzbiety po 6.5 mm + Tył 138.0 mm)';
+        container.appendChild(dimCaption);
+
+        stage.appendChild(container);
+      } else if (state.mode === 'imposition') {
+        // PODGLĄD IMPOSYCJI ARKUSZY A4 DO DRUKU
+        const label = document.getElementById('active-surface-label');
+        label.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Podgląd impozycji arkuszy A4 (210 × 297 mm) do wydruku`;
+
+        const grid = document.createElement('div');
+        grid.className = 'flex flex-col gap-10 items-center pb-12';
+
+        const sheets = calculateBookletImposition(state.pageCount);
+        const sheetScale = 0.55; // Skala podglądu arkuszy A4 na ekranie
+
+        sheets.forEach(sheet => {
+          const sheetWrap = document.createElement('div');
+          sheetWrap.className = 'flex flex-col items-center gap-2';
+
+          const title = document.createElement('div');
+          title.className = 'text-xs font-bold text-slate-200 bg-studio-850 px-3 py-1 rounded-full border border-studio-700';
+          title.textContent = `Książeczka: ${sheet.side} (Arkusz A4 poziomo 297 × 210 mm)`;
+          sheetWrap.appendChild(title);
+
+          // Arkusz A4 Landscape (297mm x 210mm) dla rozkładówek 240x120mm
+          const a4 = document.createElement('div');
+          a4.className = 'bg-white relative flex items-center justify-center shadow-2xl border border-slate-300';
+          const pxPerMm = BASE_PX_PER_MM * state.zoom * sheetScale;
+          a4.style.width = (297 * pxPerMm) + 'px';
+          a4.style.height = (210 * pxPerMm) + 'px';
+
+          if (sheet.single) {
+            const p = buildSurfaceDOM(state.pages[sheet.pageIdx], BOOKLET_W_MM, BOOKLET_H_MM, {
+              readOnly: true,
+              scaleMultiplier: sheetScale
+            });
+            a4.appendChild(p);
+          } else {
+            const spreadBox = document.createElement('div');
+            spreadBox.className = 'flex items-center relative';
+            const leftP = buildSurfaceDOM(state.pages[sheet.leftPageIdx], BOOKLET_W_MM, BOOKLET_H_MM, {
+              readOnly: true,
+              scaleMultiplier: sheetScale
+            });
+            const rightP = buildSurfaceDOM(state.pages[sheet.rightPageIdx], BOOKLET_W_MM, BOOKLET_H_MM, {
+              readOnly: true,
+              scaleMultiplier: sheetScale
+            });
+            const crease = document.createElement('div');
+            crease.className = 'w-px self-stretch border-r border-dashed border-amber-500 z-20';
+
+            spreadBox.appendChild(leftP);
+            spreadBox.appendChild(crease);
+            spreadBox.appendChild(rightP);
+            a4.appendChild(spreadBox);
+          }
+
+          // Stopka informacyjna na arkuszu A4
+          const footerNote = document.createElement('div');
+          footerNote.className = 'absolute bottom-2 left-4 right-4 flex justify-between text-[9px] font-mono text-slate-500';
+          footerNote.innerHTML = sheet.single
+            ? `<span>Strona ${sheet.pageIdx + 1} (120×120 mm)</span><span>Skala 1:1 — A4</span>`
+            : `<span>Lewa: Strona ${sheet.leftPageIdx + 1} | Prawa: Strona ${sheet.rightPageIdx + 1} (240×120 mm)</span><span>Linia środkowa = zgięcie</span>`;
+          a4.appendChild(footerNote);
+
+          sheetWrap.appendChild(a4);
+          grid.appendChild(sheetWrap);
+        });
+
+        // Dodatkowy arkusz A4 dla Tylnej Wkładki (Inlay 151x118 mm)
+        const inlayWrap = document.createElement('div');
+        inlayWrap.className = 'flex flex-col items-center gap-2';
+        const inlayTitle = document.createElement('div');
+        inlayTitle.className = 'text-xs font-bold text-emerald-300 bg-studio-850 px-3 py-1 rounded-full border border-studio-700';
+        inlayTitle.textContent = 'Tylna wkładka (Back Inlay 151 × 118 mm) — Arkusz A4';
+        inlayWrap.appendChild(inlayTitle);
+
+        const a4Inlay = document.createElement('div');
+        a4Inlay.className = 'bg-white relative flex items-center justify-center shadow-2xl border border-slate-300';
+        const pxPerMm = BASE_PX_PER_MM * state.zoom * sheetScale;
+        a4Inlay.style.width = (297 * pxPerMm) + 'px';
+        a4Inlay.style.height = (210 * pxPerMm) + 'px';
+
+        const inlayDom = buildSurfaceDOM(state.inlay, INLAY_TOTAL_W_MM, INLAY_H_MM, {
+          readOnly: true,
+          isInlay: true,
+          scaleMultiplier: sheetScale
+        });
+        a4Inlay.appendChild(inlayDom);
+        inlayWrap.appendChild(a4Inlay);
+        grid.appendChild(inlayWrap);
+
+        stage.appendChild(grid);
+      }
+    }
+
+    function renderInspector() {
+      const surface = getActiveSurface();
+      if (!surface) return;
+
+      // Właściwości tła strony
+      document.getElementById('bg-color-input').value = surface.bgColor;
+      document.getElementById('bg-color-hex').value = surface.bgColor;
+
+      const hasBgImg = !!surface.bgImage;
+      document.getElementById('remove-bg-img-btn').classList.toggle('hidden', !hasBgImg);
+      document.getElementById('bg-image-controls').classList.toggle('hidden', !hasBgImg);
+      if (hasBgImg) {
+        document.getElementById('bg-scale-input').value = surface.bgScale || 100;
+        document.getElementById('bg-scale-val').textContent = (surface.bgScale || 100) + '%';
+        document.getElementById('bg-pos-x').value = surface.bgPosX ?? 50;
+        document.getElementById('bg-pos-y').value = surface.bgPosY ?? 50;
+        document.getElementById('bg-overlay-input').value = surface.bgOverlay || 0;
+        document.getElementById('bg-overlay-val').textContent = (surface.bgOverlay || 0) + '%';
+      }
+
+      // Właściwości wybranej warstwy
+      const layer = getSelectedLayer();
+      const emptyMsg = document.getElementById('no-layer-selected');
+      const form = document.getElementById('layer-properties-form');
+
+      if (!layer || state.mode === 'imposition') {
+        emptyMsg.classList.remove('hidden');
+        form.classList.add('hidden');
+        return;
+      }
+
+      emptyMsg.classList.add('hidden');
+      form.classList.remove('hidden');
+
+      document.getElementById('prop-x').value = layer.x;
+      document.getElementById('prop-y').value = layer.y;
+      document.getElementById('prop-w').value = layer.w;
+      document.getElementById('prop-rotation').value = layer.rotation || 0;
+
+      const isText = layer.type === 'text';
+      document.getElementById('text-only-props').classList.toggle('hidden', !isText);
+      document.getElementById('image-only-props').classList.toggle('hidden', isText);
+
+      if (isText) {
+        document.getElementById('prop-text').value = layer.text;
+        document.getElementById('prop-font').value = layer.fontFamily;
+        document.getElementById('prop-fontsize').value = layer.fontSize;
+        document.getElementById('prop-color').value = layer.color;
+        document.getElementById('prop-color-hex').value = layer.color;
+        document.getElementById('prop-lineheight').value = layer.lineHeight || 1.2;
+        document.getElementById('prop-letterspacing').value = layer.letterSpacing || 0;
+
+        document.getElementById('btn-bold').classList.toggle('bg-indigo-600', !!layer.bold);
+        document.getElementById('btn-italic').classList.toggle('bg-indigo-600', !!layer.italic);
+        document.getElementById('btn-uppercase').classList.toggle('bg-indigo-600', !!layer.uppercase);
+
+        ['left', 'center', 'right'].forEach(al => {
+          document.getElementById('btn-align-' + al).classList.toggle('bg-indigo-600', (layer.align || 'left') === al);
+        });
+      } else {
+        document.getElementById('prop-img-h').value = layer.h;
+        document.getElementById('prop-opacity').value = layer.opacity ?? 100;
+        document.getElementById('prop-opacity-val').textContent = (layer.opacity ?? 100) + '%';
+      }
+    }
+
+    // =========================================================================
+    // SZABLONY / PRESETY STYLÓW
+    // =========================================================================
+    function toggleTemplatesMenu() {
+      document.getElementById('templates-dropdown').classList.toggle('hidden');
+    }
+
+    function applyPreset(preset) {
+      document.getElementById('templates-dropdown').classList.add('hidden');
+      const palettes = {
+        minimal: { bg: '#f8fafc', altBg: '#f1f5f9', primary: '#09090b', accent: '#ef4444', muted: '#52525b', fontHead: "'Space Grotesk', sans-serif", fontBody: "'Inter', sans-serif" },
+        synth:   { bg: '#090d16', altBg: '#111827', primary: '#f8fafc', accent: '#38bdf8', muted: '#94a3b8', fontHead: "'Oswald', sans-serif", fontBody: "'Space Grotesk', sans-serif" },
+        metal:   { bg: '#09090b', altBg: '#18181b', primary: '#fafafa', accent: '#e11d48', muted: '#a1a1aa', fontHead: "'Playfair Display', serif", fontBody: "'Inter', sans-serif" },
+        ambient: { bg: '#f5f2eb', altBg: '#ebe6da', primary: '#1c1917', accent: '#059669', muted: '#57534e', fontHead: "'Playfair Display', serif", fontBody: "'JetBrains Mono', monospace" }
+      };
+
+      const p = palettes[preset];
+      if (!p) return;
+
+      state.pages.forEach((page, i) => {
+        page.bgColor = (i === 0 || i === state.pages.length - 1) ? p.bg : p.altBg;
+        page.layers.forEach((l, li) => {
+          if (l.type === 'text') {
+            l.color = li === 0 ? p.accent : (l.fontSize > 12 ? p.primary : p.muted);
+            l.fontFamily = l.fontSize > 12 ? p.fontHead : p.fontBody;
+          }
+        });
+      });
+
+      state.inlay.bgColor = p.bg;
+      state.inlay.layers.forEach((l, li) => {
+        if (l.type === 'text') {
+          l.color = l.name.includes('Nagłówek') ? p.accent : (l.fontSize >= 7.5 ? p.primary : p.muted);
+        }
+      });
+
+      renderAll();
+      showToast('Zastosowano wybrany styl typograficzny i kolorystyczny.');
+    }
+
+    // =========================================================================
+    // RENDEROWANIE OFFSCREEN WYSOKIEJ ROZDZIELCZOŚCI (300 DPI) DO PNG I PDF
+    // =========================================================================
+    async function renderSurfaceToHighResCanvas(surface, widthMm, heightMm, bleedMm = 0) {
+      // 300 DPI = 11.811 px/mm
+      const pxPerMm = 11.811;
+      const totalW = Math.round((widthMm + bleedMm * 2) * pxPerMm);
+      const totalH = Math.round((heightMm + bleedMm * 2) * pxPerMm);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = totalW;
+      canvas.height = totalH;
+      const ctx = canvas.getContext('2d');
+
+      // 1. Wypełnienie tłem (obejmuje również spad drukarski bleedMm)
+      ctx.fillStyle = surface.bgColor || '#000000';
+      ctx.fillRect(0, 0, totalW, totalH);
+
+      // 2. Obraz tła jeśli istnieje
+      if (surface.bgImage) {
+        const bgImg = await loadImageAsync(surface.bgImage);
+        const scale = (surface.bgScale || 100) / 100;
+        const drawW = totalW * scale;
+        const drawH = (bgImg.height / bgImg.width) * drawW;
+        const posX = ((surface.bgPosX ?? 50) / 100) * (totalW - drawW);
+        const posY = ((surface.bgPosY ?? 50) / 100) * (totalH - drawH);
+        ctx.drawImage(bgImg, posX, posY, drawW, drawH);
+      }
+
+      // 3. Przyciemnienie tła
+      if (surface.bgOverlay > 0) {
+        ctx.fillStyle = `rgba(0,0,0,${surface.bgOverlay / 100})`;
+        ctx.fillRect(0, 0, totalW, totalH);
+      }
+
+      // Przesunięcie układu współrzędnych o spad (bleedMm)
+      ctx.save();
+      ctx.translate(bleedMm * pxPerMm, bleedMm * pxPerMm);
+
+      // Przycięcie do obszaru projektu (lub spadu)
+      ctx.beginPath();
+      ctx.rect(-bleedMm * pxPerMm, -bleedMm * pxPerMm, totalW, totalH);
+      ctx.clip();
+
+      // 4. Rysowanie warstw (tekst i grafiki)
+      for (const layer of surface.layers) {
+        ctx.save();
+        const lx = layer.x * pxPerMm;
+        const ly = layer.y * pxPerMm;
+        const lw = layer.w * pxPerMm;
+
+        if (layer.type === 'image') {
+          const lh = layer.h * pxPerMm;
+          const cx = lx + lw / 2;
+          const cy = ly + lh / 2;
+          ctx.translate(cx, cy);
+          ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
+          ctx.globalAlpha = (layer.opacity ?? 100) / 100;
+          const img = await loadImageAsync(layer.src);
+          // Zachowanie proporcji wewnątrz pudełka (object-contain)
+          const ratio = Math.min(lw / img.width, lh / img.height);
+          const rw = img.width * ratio;
+          const rh = img.height * ratio;
+          ctx.drawImage(img, -rw / 2, -rh / 2, rw, rh);
+        } else if (layer.type === 'text') {
+          const fontSizePx = layer.fontSize * 0.352778 * pxPerMm;
+          const lineHeightPx = fontSizePx * (layer.lineHeight || 1.2);
+          const fontStyle = `${layer.italic ? 'italic ' : ''}${layer.bold ? '700 ' : '400 '}${fontSizePx}px ${layer.fontFamily}`;
+          ctx.font = fontStyle;
+          ctx.fillStyle = layer.color || '#ffffff';
+          ctx.textBaseline = 'top';
+
+          const rawText = layer.uppercase ? layer.text.toUpperCase() : layer.text;
+          const paragraphs = rawText.split('\n');
+          const wrappedLines = [];
+
+          // Zawijanie wierszy zgodnie z szerokością pola (lw)
+          for (const para of paragraphs) {
+            if (para === '') {
+              wrappedLines.push('');
+              continue;
+            }
+            const words = para.split(' ');
+            let currentLine = '';
+            for (const word of words) {
+              const testLine = currentLine ? currentLine + ' ' + word : word;
+              if (ctx.measureText(testLine).width > lw && currentLine) {
+                wrappedLines.push(currentLine);
+                currentLine = word;
+              } else {
+                currentLine = testLine;
+              }
+            }
+            wrappedLines.push(currentLine);
+          }
+
+          const totalTextH = Math.max(lineHeightPx, wrappedLines.length * lineHeightPx);
+          const cx = lx + lw / 2;
+          const cy = ly + totalTextH / 2;
+
+          ctx.translate(cx, cy);
+          ctx.rotate(((layer.rotation || 0) * Math.PI) / 180);
+          ctx.translate(-lw / 2, -totalTextH / 2);
+
+          wrappedLines.forEach((line, idx) => {
+            let drawX = 0;
+            const measuredW = ctx.measureText(line).width;
+            if (layer.align === 'center') drawX = (lw - measuredW) / 2;
+            else if (layer.align === 'right') drawX = lw - measuredW;
+
+            ctx.fillText(line, drawX, idx * lineHeightPx);
+          });
+        }
+
+        ctx.restore();
+      }
+
+      ctx.restore();
+      return canvas;
+    }
+
+    function loadImageAsync(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.crossOrigin = 'anonymous';
+        img.onload = () => resolve(img);
+        img.onerror = reject;
+        img.src = src;
+      });
+    }
+
+    // =========================================================================
+    // EKSPORT DO PNG (BIEŻĄCA STRONA) ORAZ PDF A4 1:1 (Z IMPOSYCJĄ)
+    // =========================================================================
+    async function exportCurrentPagePNG() {
+      showToast('Renderowanie obrazu 300 DPI...');
+      const isInlay = state.mode === 'inlay';
+      const surface = isInlay ? state.inlay : state.pages[state.activePageIndex];
+      const wMm = isInlay ? INLAY_TOTAL_W_MM : BOOKLET_W_MM;
+      const hMm = isInlay ? INLAY_H_MM : BOOKLET_H_MM;
+
+      const canvas = await renderSurfaceToHighResCanvas(surface, wMm, hMm, 0);
+      const link = document.createElement('a');
+      link.download = isInlay
+        ? 'CD-Tylna-Wkladka-151x118mm.png'
+        : `CD-Ksiazeczka-Strona-${state.activePageIndex + 1}-120x120mm.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('Pobrano plik PNG w jakości 300 DPI.');
+    }
+
+    function openPdfModal() {
+      document.getElementById('modal-booklet-summary').textContent =
+        `Książeczka ${state.pageCount}-stronicowa (120×120 mm) — impozycja na arkuszach A4`;
+      document.getElementById('pdf-export-modal').classList.remove('hidden');
+    }
+
+    function closePdfModal() {
+      document.getElementById('pdf-export-modal').classList.add('hidden');
+    }
+
+    // Rysuje precyzyjne pasery cięcia i linie bigowania w PDF (w milimetrach)
+    function drawPdfCropAndFoldMarks(doc, x, y, w, h, options = {}) {
+      doc.setDrawColor(80, 80, 80);
+      doc.setLineWidth(0.2);
+      const offset = 2; // odstęp pasera od linii cięcia
+      const len = 6;    // długość pasera w mm
+
+      // Narożniki zewnętrzne
+      // Lewy górny
+      doc.line(x - offset - len, y, x - offset, y);
+      doc.line(x, y - offset - len, x, y - offset);
+      // Prawy górny
+      doc.line(x + w + offset, y, x + w + offset + len, y);
+      doc.line(x + w, y - offset - len, x + w, y - offset);
+      // Lewy dolny
+      doc.line(x - offset - len, y + h, x - offset, y + h);
+      doc.line(x, y + h + offset, x, y + h + offset + len);
+      // Prawy dolny
+      doc.line(x + w + offset, y + h, x + w + offset + len, y + h);
+      doc.line(x + w, y + h + offset, x + w, y + h + offset + len);
+
+      // Znaczniki zgięcia (bigowania)
+      if (options.centerCrease) {
+        const midX = x + w / 2;
+        doc.setLineDashPattern([1.5, 1.5], 0);
+        doc.line(midX, y - offset - len, midX, y - offset);
+        doc.line(midX, y + h + offset, midX, y + h + offset + len);
+        doc.setLineDashPattern([], 0);
+      }
+
+      if (options.inlaySpines) {
+        const leftSpineX = x + SPINE_W_MM;
+        const rightSpineX = x + w - SPINE_W_MM;
+        doc.setLineDashPattern([1.5, 1.5], 0);
+        doc.line(leftSpineX, y - offset - len, leftSpineX, y - offset);
+        doc.line(leftSpineX, y + h + offset, leftSpineX, y + h + offset + len);
+        doc.line(rightSpineX, y - offset - len, rightSpineX, y - offset);
+        doc.line(rightSpineX, y + h + offset, rightSpineX, y + h + offset + len);
+        doc.setLineDashPattern([], 0);
+      }
+    }
+
+    async function generatePrintPDF() {
+      const includeBooklet = document.getElementById('pdf-include-booklet').checked;
+      const includeInlay = document.getElementById('pdf-include-inlay').checked;
+      const withCropMarks = document.getElementById('pdf-crop-marks').checked;
+      const withBleed = document.getElementById('pdf-bleed').checked;
+
+      if (!includeBooklet && !includeInlay) {
+        showToast('Wybierz przynajmniej jeden element do eksportu (książeczkę lub wkładkę).');
+        return;
+      }
+
+      const btn = document.getElementById('btn-generate-pdf');
+      const origHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.innerHTML = `<span>Generowanie PDF 300 DPI...</span>`;
+
+      try {
+        const { jsPDF } = window.jspdf;
+        // Arkusz A4 poziomo (297 x 210 mm), idealny do rozkładówek 240x120 mm oraz wkładki 151x118 mm
+        const doc = new jsPDF({
+          orientation: 'landscape',
+          unit: 'mm',
+          format: 'a4',
+          compress: true
+        });
+
+        const pageW = 297;
+        const pageH = 210;
+        const bleedMm = withBleed ? 2 : 0;
+        let isFirstPdfPage = true;
+
+        // 1. GENEROWANIE ARKUSZY KSIĄŻECZKI (120x120 mm na stronę)
+        if (includeBooklet) {
+          const sheets = calculateBookletImposition(state.pageCount);
+          for (const sheet of sheets) {
+            if (!isFirstPdfPage) doc.addPage('a4', 'landscape');
+            isFirstPdfPage = false;
+
+            if (sheet.single) {
+              const x = (pageW - BOOKLET_W_MM) / 2;
+              const y = (pageH - BOOKLET_H_MM) / 2;
+              const canvas = await renderSurfaceToHighResCanvas(state.pages[sheet.pageIdx], BOOKLET_W_MM, BOOKLET_H_MM, bleedMm);
+              doc.addImage(
+                canvas.toDataURL('image/jpeg', 0.96),
+                'JPEG',
+                x - bleedMm,
+                y - bleedMm,
+                BOOKLET_W_MM + bleedMm * 2,
+                BOOKLET_H_MM + bleedMm * 2
+              );
+              if (withCropMarks) {
+                drawPdfCropAndFoldMarks(doc, x, y, BOOKLET_W_MM, BOOKLET_H_MM);
+              }
+              doc.setFontSize(8);
+              doc.setTextColor(110);
+              doc.text(`CD Booklet (120x120 mm) — ${sheet.side} (Strona ${sheet.pageIdx + 1}) | Skala 1:1`, 14, pageH - 10);
+            } else {
+              // Rozkładówka 240 x 120 mm wyśrodkowana na A4 (297 x 210 mm)
+              const spreadW = BOOKLET_W_MM * 2; // 240 mm
+              const x = (pageW - spreadW) / 2;  // 28.5 mm marginesu z lewej i prawej
+              const y = (pageH - BOOKLET_H_MM) / 2; // 45 mm marginesu z góry i dołu
+
+              const leftCanvas = await renderSurfaceToHighResCanvas(state.pages[sheet.leftPageIdx], BOOKLET_W_MM, BOOKLET_H_MM, bleedMm);
+              const rightCanvas = await renderSurfaceToHighResCanvas(state.pages[sheet.rightPageIdx], BOOKLET_W_MM, BOOKLET_H_MM, bleedMm);
+
+              // Lewa strona rozkładówki
+              doc.addImage(
+                leftCanvas.toDataURL('image/jpeg', 0.96),
+                'JPEG',
+                x - bleedMm,
+                y - bleedMm,
+                BOOKLET_W_MM + bleedMm,
+                BOOKLET_H_MM + bleedMm * 2
+              );
+              // Prawa strona rozkładówki
+              doc.addImage(
+                rightCanvas.toDataURL('image/jpeg', 0.96),
+                'JPEG',
+                x + BOOKLET_W_MM,
+                y - bleedMm,
+                BOOKLET_W_MM + bleedMm,
+                BOOKLET_H_MM + bleedMm * 2
+              );
+
+              if (withCropMarks) {
+                drawPdfCropAndFoldMarks(doc, x, y, spreadW, BOOKLET_H_MM, { centerCrease: true });
+              }
+
+              doc.setFontSize(8);
+              doc.setTextColor(110);
+              doc.text(
+                `CD Booklet (240x120 mm rozkladówka) — ${sheet.side} | Lewa: str. ${sheet.leftPageIdx + 1}, Prawa: str. ${sheet.rightPageIdx + 1} | Druk 100% (1:1)`,
+                14,
+                pageH - 10
+              );
+            }
+          }
+        }
+
+        // 2. GENEROWANIE TYLNEJ WKŁADKI (151 x 118 mm)
+        if (includeInlay) {
+          if (!isFirstPdfPage) doc.addPage('a4', 'landscape');
+          isFirstPdfPage = false;
+
+          const x = (pageW - INLAY_TOTAL_W_MM) / 2; // 73 mm
+          const y = (pageH - INLAY_H_MM) / 2;       // 46 mm
+
+          const inlayCanvas = await renderSurfaceToHighResCanvas(state.inlay, INLAY_TOTAL_W_MM, INLAY_H_MM, bleedMm);
+          doc.addImage(
+            inlayCanvas.toDataURL('image/jpeg', 0.96),
+            'JPEG',
+            x - bleedMm,
+            y - bleedMm,
+            INLAY_TOTAL_W_MM + bleedMm * 2,
+            INLAY_H_MM + bleedMm * 2
+          );
+
+          if (withCropMarks) {
+            drawPdfCropAndFoldMarks(doc, x, y, INLAY_TOTAL_W_MM, INLAY_H_MM, { inlaySpines: true });
+          }
+
+          doc.setFontSize(8);
+          doc.setTextColor(110);
+          doc.text(
+            `CD Back Inlay (151x118 mm: grzbiet 6.5mm + tyl 138mm + grzbiet 6.5mm) | Druk 100% (1:1)`,
+            14,
+            pageH - 10
+          );
+        }
+
+        doc.save(`CD-JewelCase-Projekt-${state.pageCount}str-A4.pdf`);
+        closePdfModal();
+        showToast('Wygenerowano gotowy do druku plik PDF (A4 1:1)!');
+      } catch (err) {
+        console.error(err);
+        showToast('Wystąpił błąd podczas generowania PDF.');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = origHtml;
+        lucide.createIcons();
+      }
+    }
+
+    // =========================================================================
+    // ZAPIS I ODCZYT PROJEKTU JSON
+    // =========================================================================
+    function exportProjectJSON() {
+      const data = JSON.stringify({
+        version: '1.0',
+        pageCount: state.pageCount,
+        pages: state.pages,
+        inlay: state.inlay
+      }, null, 2);
+      const blob = new Blob([data], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `projekt-cd-${state.pageCount}str.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Zapisano plik projektu (.json).');
+    }
+
+    function importProjectJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed.pages && parsed.inlay) {
+            state.pageCount = parsed.pageCount || parsed.pages.length;
+            state.pages = parsed.pages;
+            state.inlay = parsed.inlay;
+            state.activePageIndex = 0;
+            state.selectedLayerId = null;
+            document.getElementById('page-count-select').value = state.pageCount;
+            renderAll();
+            showToast('Wczytano projekt z pliku JSON.');
+          }
+        } catch (err) {
+          showToast('Nieprawidłowy plik projektu JSON.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    // =========================================================================
+    // NARZĘDZIA POMOCNICZE UI
+    // =========================================================================
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    function showToast(message) {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'bg-studio-850 border border-indigo-500/50 text-white text-xs px-4 py-2.5 rounded-xl shadow-2xl flex items-center gap-2 transition-all duration-300';
+      toast.innerHTML = `<span class="w-2 h-2 rounded-full bg-indigo-400"></span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    }
+
+    // Zamknięcie menu szablonów przy kliknięciu poza nim
+    window.addEventListener('click', (e) => {
+      const dd = document.getElementById('templates-dropdown');
+      if (dd && !dd.contains(e.target) && !e.target.closest('button[onclick="toggleTemplatesMenu()"]')) {
+        dd.classList.add('hidden');
+      }
+    });
+
+    // Inicjalizacja aplikacji po załadowaniu okna
+    window.onload = function() {
+      initDefaultProject();
+      renderAll();
+    };
+  </script>
+</body>
+</html>
