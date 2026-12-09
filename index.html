@@ -266,6 +266,10 @@
 
         <!-- Przełączniki linii pomocniczych i zoom -->
         <div class="flex items-center gap-3">
+          <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer" title="Magnetyczne przyciąganie do pionowej i poziomej osi symetrii">
+            <input type="checkbox" id="snap-axes-checkbox" checked onchange="toggleSnapAxes(this.checked)" class="rounded text-indigo-500 bg-studio-900 border-studio-600" />
+            <span class="hidden lg:inline">Osie symetrii (Snap)</span>
+          </label>
           <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer" title="Pokaż 3mm margines bezpieczeństwa wewnątrz linii cięcia">
             <input type="checkbox" id="guides-safe-checkbox" checked onchange="toggleGuides()" class="rounded text-indigo-500 bg-studio-900 border-studio-600" />
             <span class="hidden md:inline">Margines 3mm</span>
@@ -420,10 +424,58 @@
                 </select>
               </div>
             </div>
-            <!-- Szybkie wyrównanie do osi strony -->
-            <div class="flex items-center gap-1 pt-1">
-              <button onclick="centerLayerHorizontally()" class="flex-1 py-1 bg-studio-800 hover:bg-studio-700 rounded text-[11px] text-slate-300">Wyśrodkuj X</button>
-              <button onclick="centerLayerVertically()" class="flex-1 py-1 bg-studio-800 hover:bg-studio-700 rounded text-[11px] text-slate-300">Wyśrodkuj Y</button>
+          </div>
+
+          <!-- WYRÓWNANIE WZGLĘDEM OSI SYMETRII I KRAWĘDZI -->
+          <div class="bg-studio-850 p-2.5 rounded-xl border border-studio-800 space-y-2">
+            <div class="flex items-center justify-between">
+              <span class="text-[11px] font-semibold text-indigo-300 flex items-center gap-1">
+                <i data-lucide="align-center-vertical" class="w-3.5 h-3.5"></i>
+                Osie symetrii i wyrównanie
+              </span>
+            </div>
+
+            <!-- Wybór strefy odniesienia dla tylnej wkładki (widoczny w trybie Inlay) -->
+            <div id="inlay-align-target-wrap" class="hidden">
+              <label class="text-[10px] text-slate-400 block mb-1">Strefa odniesienia wkładki:</label>
+              <select id="inlay-align-zone" class="w-full bg-studio-900 border border-studio-700 rounded px-2 py-1 text-[11px] text-slate-200">
+                <option value="full">Cała wkładka / Tył (oś 75.5 mm)</option>
+                <option value="back">Panel tylny (6.5 – 144.5 mm)</option>
+                <option value="left-spine">Lewy grzbiet (oś 3.25 mm)</option>
+                <option value="right-spine">Prawy grzbiet (oś 147.75 mm)</option>
+              </select>
+            </div>
+
+            <!-- Główne przyciski osi symetrii -->
+            <div class="grid grid-cols-3 gap-1">
+              <button onclick="alignLayerToSymmetry('x')" title="Wyśrodkuj względem pionowej osi symetrii (X)" class="py-1.5 px-1.5 bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 rounded text-[11px] font-semibold text-indigo-200 flex items-center justify-center gap-1 transition">
+                <i data-lucide="align-center-vertical" class="w-3 h-3"></i>
+                <span>Oś X</span>
+              </button>
+              <button onclick="alignLayerToSymmetry('y')" title="Wyśrodkuj względem poziomej osi symetrii (Y)" class="py-1.5 px-1.5 bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 rounded text-[11px] font-semibold text-indigo-200 flex items-center justify-center gap-1 transition">
+                <i data-lucide="align-center-horizontal" class="w-3 h-3"></i>
+                <span>Oś Y</span>
+              </button>
+              <button onclick="alignLayerToSymmetry('both')" title="Idealny środek strony (Oś X + Oś Y)" class="py-1.5 px-1.5 bg-indigo-600 hover:bg-indigo-500 rounded text-[11px] font-bold text-white flex items-center justify-center gap-1 transition">
+                <i data-lucide="crosshair" class="w-3 h-3"></i>
+                <span>Środek</span>
+              </button>
+            </div>
+
+            <!-- Wyrównanie do bezpiecznych marginesów (4 mm) -->
+            <div class="grid grid-cols-4 gap-1 pt-0.5">
+              <button onclick="alignLayerToEdge('left')" title="Do lewego marginesu (4 mm)" class="py-1 bg-studio-800 hover:bg-studio-700 rounded text-[10px] text-slate-300 flex items-center justify-center">
+                <i data-lucide="align-start-vertical" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="alignLayerToEdge('right')" title="Do prawego marginesu (4 mm)" class="py-1 bg-studio-800 hover:bg-studio-700 rounded text-[10px] text-slate-300 flex items-center justify-center">
+                <i data-lucide="align-end-vertical" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="alignLayerToEdge('top')" title="Do górnego marginesu (4 mm)" class="py-1 bg-studio-800 hover:bg-studio-700 rounded text-[10px] text-slate-300 flex items-center justify-center">
+                <i data-lucide="align-start-horizontal" class="w-3.5 h-3.5"></i>
+              </button>
+              <button onclick="alignLayerToEdge('bottom')" title="Do dolnego marginesu (4 mm)" class="py-1 bg-studio-800 hover:bg-studio-700 rounded text-[10px] text-slate-300 flex items-center justify-center">
+                <i data-lucide="align-end-horizontal" class="w-3.5 h-3.5"></i>
+              </button>
             </div>
           </div>
 
@@ -468,11 +520,18 @@
               </div>
 
               <div class="flex bg-studio-800 rounded-lg p-0.5 border border-studio-700">
-                <button id="btn-align-left" onclick="updateSelectedLayer('align', 'left')" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-left" class="w-3.5 h-3.5"></i></button>
-                <button id="btn-align-center" onclick="updateSelectedLayer('align', 'center')" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-center" class="w-3.5 h-3.5"></i></button>
-                <button id="btn-align-right" onclick="updateSelectedLayer('align', 'right')" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-right" class="w-3.5 h-3.5"></i></button>
+                <button id="btn-align-left" onclick="updateSelectedLayer('align', 'left')" title="Wyrównaj tekst do lewej" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-left" class="w-3.5 h-3.5"></i></button>
+                <button id="btn-align-center" onclick="updateSelectedLayer('align', 'center')" title="Wyśrodkuj tekst wewnątrz ramki" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-center" class="w-3.5 h-3.5"></i></button>
+                <button id="btn-align-right" onclick="updateSelectedLayer('align', 'right')" title="Wyrównaj tekst do prawej" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-right" class="w-3.5 h-3.5"></i></button>
+                <button id="btn-align-justify" onclick="updateSelectedLayer('align', 'justify')" title="Wyjustuj tekst" class="p-1.5 rounded text-slate-300 hover:text-white"><i data-lucide="align-justify" class="w-3.5 h-3.5"></i></button>
               </div>
             </div>
+
+            <!-- Szybki przycisk symetrycznego dopasowania ramki tekstowej do strony -->
+            <button onclick="fitTextSymmetricToPage()" class="w-full py-1.5 px-2.5 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-[11px] font-medium text-indigo-300 flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="move-horizontal" class="w-3.5 h-3.5"></i>
+              <span>Dopasuj ramkę symetrycznie i wyśrodkuj tekst</span>
+            </button>
 
             <div class="grid grid-cols-2 gap-2">
               <div>
@@ -608,6 +667,7 @@
       activePageIndex: 0,
       spreadView: false,
       zoom: 1.0,
+      snapToAxes: true,
       showSafeMargin: true,
       showFoldMarks: true,
       selectedLayerId: null,
@@ -615,11 +675,12 @@
       inlay: null
     };
 
-    // Tworzy pustą stronę książeczki (120x120mm)
-    function createEmptyBookletPage(index, total) {
+    // =========================================================================
+    // INICJALIZACJA DOMYŚLNEGO PROJEKTU I ZARZĄDZANIE STRONAMI
+    // =========================================================================
+    function createEmptySurface(bgColor = '#12151f') {
       return {
-        id: 'page-' + Math.random().toString(36).substr(2, 9),
-        bgColor: '#12151f',
+        bgColor,
         bgImage: null,
         bgScale: 100,
         bgPosX: 50,
@@ -629,268 +690,192 @@
       };
     }
 
-    // Inicjalizacja domyślnego projektu z estetycznym szablonem startowym
-    function initDefaultProject() {
-      state.pageCount = 4;
-      state.pages = Array.from({ length: 4 }, (_, i) => createEmptyBookletPage(i, 4));
+    function createDefaultBookletPage(index, total) {
+      const isCover = index === 0;
+      const isBack = index === total - 1;
+      const page = createEmptySurface(isCover ? '#0f172a' : (isBack ? '#111827' : '#181c28'));
 
-      // Strona 1 (Okładka przód)
-      state.pages[0].bgColor = '#0f172a';
-      state.pages[0].layers = [
+      if (isCover) {
+        page.layers.push(
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 8),
+            type: 'text',
+            name: 'Nazwa Artysty',
+            text: 'NAZWA ARTYSTY',
+            x: 15, y: 18, w: 90, rotation: 0,
+            fontFamily: "'Space Grotesk', sans-serif",
+            fontSize: 10, color: '#818cf8',
+            bold: true, italic: false, uppercase: true,
+            align: 'center', lineHeight: 1.2, letterSpacing: 2.5
+          },
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 8),
+            type: 'text',
+            name: 'Tytuł Albumu',
+            text: 'TYTUŁ ALBUMU',
+            x: 10, y: 48, w: 100, rotation: 0,
+            fontFamily: "'Oswald', sans-serif",
+            fontSize: 24, color: '#ffffff',
+            bold: true, italic: false, uppercase: true,
+            align: 'center', lineHeight: 1.1, letterSpacing: 1
+          },
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 8),
+            type: 'text',
+            name: 'Podtytuł / Rok',
+            text: 'EDYCJA SPECJALNA • 2026',
+            x: 20, y: 98, w: 80, rotation: 0,
+            fontFamily: "'JetBrains Mono', monospace",
+            fontSize: 7.5, color: '#94a3b8',
+            bold: false, italic: false, uppercase: true,
+            align: 'center', lineHeight: 1.2, letterSpacing: 1.5
+          }
+        );
+      } else if (isBack) {
+        page.layers.push(
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 8),
+            type: 'text',
+            name: 'Podziękowania / Credits',
+            text: 'Nagrano i zmiksowano w Studio 2026.\nWszystkie prawa zastrzeżone.\n\n© 2026 Wytwórnia Muzyczna',
+            x: 15, y: 45, w: 90, rotation: 0,
+            fontFamily: "'Inter', sans-serif",
+            fontSize: 8.5, color: '#cbd5e1',
+            bold: false, italic: false, uppercase: false,
+            align: 'center', lineHeight: 1.5, letterSpacing: 0
+          }
+        );
+      } else {
+        page.layers.push(
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 8),
+            type: 'text',
+            name: `Nagłówek str. ${index + 1}`,
+            text: `0${index}. TEKST UTWORU / NOTATKI`,
+            x: 12, y: 14, w: 96, rotation: 0,
+            fontFamily: "'Space Grotesk', sans-serif",
+            fontSize: 11, color: '#818cf8',
+            bold: true, italic: false, uppercase: true,
+            align: 'left', lineHeight: 1.2, letterSpacing: 1
+          },
+          {
+            id: 'l-' + Math.random().toString(36).substr(2, 8),
+            type: 'text',
+            name: `Treść str. ${index + 1}`,
+            text: 'Wpisz tutaj teksty piosenek, opisy utworów, zdjęcia zespołu lub informacje o produkcji płyty.\n\nMożesz dowolnie przesuwać i wyrównywać każdy element względem osi symetrii.',
+            x: 12, y: 28, w: 96, rotation: 0,
+            fontFamily: "'Inter', sans-serif",
+            fontSize: 8.5, color: '#e2e8f0',
+            bold: false, italic: false, uppercase: false,
+            align: 'left', lineHeight: 1.45, letterSpacing: 0
+          }
+        );
+      }
+
+      return page;
+    }
+
+    function createDefaultInlay() {
+      const inlay = createEmptySurface('#0f172a');
+      inlay.layers = [
+        // Lewy grzbiet (środek X = 3.25 mm)
         {
-          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          id: 'l-spine-left',
           type: 'text',
-          name: 'Artysta',
-          text: 'NOCNY SYGNAŁ',
-          x: 10, y: 14, w: 100, rotation: 0,
+          name: 'Lewy grzbiet',
+          text: 'NAZWA ARTYSTY — TYTUŁ ALBUMU   [CD-001]',
+          x: -36.75, y: 56.5, w: 80, rotation: -90,
           fontFamily: "'Space Grotesk', sans-serif",
-          fontSize: 11, color: '#818cf8',
+          fontSize: 7.5, color: '#f8fafc',
           bold: true, italic: false, uppercase: true,
-          align: 'left', lineHeight: 1.2, letterSpacing: 4
+          align: 'center', lineHeight: 1.1, letterSpacing: 1
         },
+        // Prawy grzbiet (środek X = 147.75 mm)
         {
-          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          id: 'l-spine-right',
           type: 'text',
-          name: 'Tytuł albumu',
-          text: 'ECHA MIASTA\n2026',
-          x: 10, y: 24, w: 100, rotation: 0,
-          fontFamily: "'Oswald', sans-serif",
-          fontSize: 32, color: '#f8fafc',
+          name: 'Prawy grzbiet',
+          text: 'NAZWA ARTYSTY — TYTUŁ ALBUMU   [CD-001]',
+          x: 107.75, y: 56.5, w: 80, rotation: 90,
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontSize: 7.5, color: '#f8fafc',
           bold: true, italic: false, uppercase: true,
-          align: 'left', lineHeight: 1.05, letterSpacing: 1
+          align: 'center', lineHeight: 1.1, letterSpacing: 1
         },
+        // Nagłówek tracklisty (wyśrodkowany na osi 75.5 mm)
         {
-          id: 'l-' + Math.random().toString(36).substr(2, 7),
+          id: 'l-inlay-head',
           type: 'text',
-          name: 'Numer katalogowy',
-          text: 'STEREO • CD-001 • COMPACT DISC DIGITAL AUDIO',
-          x: 10, y: 107, w: 100, rotation: 0,
+          name: 'Nagłówek Tracklisty',
+          text: 'LISTA UTWORÓW',
+          x: 25.5, y: 14, w: 100, rotation: 0,
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontSize: 10, color: '#818cf8',
+          bold: true, italic: false, uppercase: true,
+          align: 'center', lineHeight: 1.2, letterSpacing: 2
+        },
+        // Tracklista
+        {
+          id: 'l-inlay-tracks',
+          type: 'text',
+          name: 'Tracklista',
+          text: '01. INTRO (PRZEBUDZENIE) ................ 02:14\n02. NOCNE MIASTO ........................ 04:08\n03. ECHO WSPOMNIEŃ ...................... 03:52\n04. PRZESTRZEŃ .......................... 05:19\n05. FINAŁ ............................... 04:41',
+          x: 25.5, y: 28, w: 100, rotation: 0,
           fontFamily: "'JetBrains Mono', monospace",
+          fontSize: 8.5, color: '#f1f5f9',
+          bold: false, italic: false, uppercase: false,
+          align: 'left', lineHeight: 1.65, letterSpacing: 0
+        },
+        // Stopka prawna
+        {
+          id: 'l-inlay-footer',
+          type: 'text',
+          name: 'Stopka wydawcy',
+          text: '℗ & © 2026 WYTWÓRNIA MUZYCZNA. WSZYSTKIE PRAWA ZASTRZEŻONE. COMPACT DISC DIGITAL AUDIO.',
+          x: 20.5, y: 104, w: 110, rotation: 0,
+          fontFamily: "'Inter', sans-serif",
           fontSize: 6.5, color: '#94a3b8',
           bold: false, italic: false, uppercase: true,
-          align: 'left', lineHeight: 1.2, letterSpacing: 1
+          align: 'center', lineHeight: 1.3, letterSpacing: 0.5
         }
       ];
-
-      // Strona 2 (Wnętrze lewa)
-      state.pages[1].bgColor = '#141926';
-      state.pages[1].layers = [
-        {
-          id: 'l-' + Math.random().toString(36).substr(2, 7),
-          type: 'text',
-          name: 'Podziękowania / Info',
-          text: 'Nagrano i zmiksowano w Studio Północ.\nProdukcja muzyczna: Jan Kowalski\nMastering: Anna Nowak\n\nDziękujemy wszystkim słuchaczom za wsparcie fizycznych wydań na płycie CD.',
-          x: 12, y: 18, w: 96, rotation: 0,
-          fontFamily: "'Inter', sans-serif",
-          fontSize: 8.5, color: '#cbd5e1',
-          bold: false, italic: false, uppercase: false,
-          align: 'left', lineHeight: 1.5, letterSpacing: 0
-        }
-      ];
-
-      // Strona 3 (Wnętrze prawa)
-      state.pages[2].bgColor = '#141926';
-      state.pages[2].layers = [
-        {
-          id: 'l-' + Math.random().toString(36).substr(2, 7),
-          type: 'text',
-          name: 'Teksty utworów',
-          text: '01. INTRO (ŚWIT)\nBudzą się światła nad rzeką,\nmiasto oddycha nowym rytmem...\n\n02. NOCNY SYGNAŁ\nFale radiowe niosą nasz głos\nprzez puste ulice do rana.',
-          x: 12, y: 18, w: 96, rotation: 0,
-          fontFamily: "'Playfair Display', serif",
-          fontSize: 9, color: '#e2e8f0',
-          bold: false, italic: true, uppercase: false,
-          align: 'left', lineHeight: 1.45, letterSpacing: 0
-        }
-      ];
-
-      // Strona 4 (Tył książeczki)
-      state.pages[3].bgColor = '#0f172a';
-      state.pages[3].layers = [
-        {
-          id: 'l-' + Math.random().toString(36).substr(2, 7),
-          type: 'text',
-          name: 'Kredyty tył książeczki',
-          text: 'NOCNY SYGNAŁ — ECHA MIASTA\n\n© 2026 WSZYSTKIE PRAWA ZASTRZEŻONE.\nZAIKS / BIEM • MADE IN POLAND',
-          x: 15, y: 92, w: 90, rotation: 0,
-          fontFamily: "'JetBrains Mono', monospace",
-          fontSize: 7, color: '#94a3b8',
-          bold: false, italic: false, uppercase: true,
-          align: 'center', lineHeight: 1.4, letterSpacing: 1
-        }
-      ];
-
-      // Tylna wkładka (Inlay 151x118mm)
-      state.inlay = {
-        id: 'inlay-main',
-        bgColor: '#0f172a',
-        bgImage: null,
-        bgScale: 100,
-        bgPosX: 50,
-        bgPosY: 50,
-        bgOverlay: 0,
-        layers: [
-          // Lewy grzbiet (X: 0..6.5mm)
-          {
-            id: 'l-' + Math.random().toString(36).substr(2, 7),
-            type: 'text',
-            name: 'Lewy grzbiet',
-            text: 'NOCNY SYGNAŁ — ECHA MIASTA   [CD-001]',
-            x: -36.75, y: 56.5, w: 80, rotation: -90,
-            fontFamily: "'Space Grotesk', sans-serif",
-            fontSize: 7.5, color: '#f8fafc',
-            bold: true, italic: false, uppercase: true,
-            align: 'center', lineHeight: 1.1, letterSpacing: 1
-          },
-          // Prawy grzbiet (X: 144.5..151mm)
-          {
-            id: 'l-' + Math.random().toString(36).substr(2, 7),
-            type: 'text',
-            name: 'Prawy grzbiet',
-            text: 'NOCNY SYGNAŁ — ECHA MIASTA   [CD-001]',
-            x: 107.75, y: 56.5, w: 80, rotation: 90,
-            fontFamily: "'Space Grotesk', sans-serif",
-            fontSize: 7.5, color: '#f8fafc',
-            bold: true, italic: false, uppercase: true,
-            align: 'center', lineHeight: 1.1, letterSpacing: 1
-          },
-          // Tytuł na tyle
-          {
-            id: 'l-' + Math.random().toString(36).substr(2, 7),
-            type: 'text',
-            name: 'Nagłówek tyłu',
-            text: 'ECHA MIASTA — LISTA UTWORÓW',
-            x: 16, y: 12, w: 119, rotation: 0,
-            fontFamily: "'Oswald', sans-serif",
-            fontSize: 13, color: '#818cf8',
-            bold: true, italic: false, uppercase: true,
-            align: 'left', lineHeight: 1.2, letterSpacing: 1.5
-          },
-          // Tracklista
-          {
-            id: 'l-' + Math.random().toString(36).substr(2, 7),
-            type: 'text',
-            name: 'Tracklista',
-            text: '01. INTRO (ŚWIT) ........................ 02:14\n02. NOCNY SYGNAŁ ........................ 04:08\n03. NEONOWE PRZEJŚCIE ................... 03:45\n04. BETON I DESZCZ ...................... 05:12\n05. OSTATNI POCIĄG ...................... 03:59\n06. HORYZONT ZDARZEŃ .................... 04:31\n07. CISZA PRZED BURZĄ ................... 02:50\n08. ECHA MIASTA (FINAŁ) ................. 06:18',
-            x: 16, y: 26, w: 119, rotation: 0,
-            fontFamily: "'JetBrains Mono', monospace",
-            fontSize: 8.5, color: '#f1f5f9',
-            bold: false, italic: false, uppercase: false,
-            align: 'left', lineHeight: 1.65, letterSpacing: 0.3
-          },
-          // Stopka prawna
-          {
-            id: 'l-' + Math.random().toString(36).substr(2, 7),
-            type: 'text',
-            name: 'Stopka wydawcy',
-            text: '℗ & © 2026 NOCNY SYGNAŁ RECORDS. KOPIOWANIE I PUBLICZNE ODTWARZANIE BEZ ZEZWOLENIA ZABRONIONE.',
-            x: 16, y: 103, w: 119, rotation: 0,
-            fontFamily: "'Inter', sans-serif",
-            fontSize: 6, color: '#94a3b8',
-            bold: false, italic: false, uppercase: true,
-            align: 'left', lineHeight: 1.3, letterSpacing: 0.5
-          }
-        ]
-      };
+      return inlay;
     }
 
-    // =========================================================================
-    // POMOCNICZE FUNKCJE NAZEWNICTWA I IMPOSYCJI
-    // =========================================================================
-    function getBookletPageRoleName(index, total) {
-      if (index === 0) return `Str. 1 (Okładka przód)`;
-      if (index === total - 1) return `Str. ${total} (Okładka tył)`;
-      return `Str. ${index + 1} (Wnętrze)`;
-    }
-
-    // Oblicza rozkładówki edycyjne (np. [0], [1,2], [3] dla 4 stron)
-    function getEditorialSpreads(total) {
-      const spreads = [];
-      spreads.push([0]); // Okładka przód solo
-      for (let i = 1; i < total - 1; i += 2) {
-        if (i + 1 < total - 1) {
-          spreads.push([i, i + 1]);
-        } else {
-          spreads.push([i]);
-        }
+    function initDefaultProject() {
+      state.pageCount = 4;
+      state.activePageIndex = 0;
+      state.pages = [];
+      for (let i = 0; i < state.pageCount; i++) {
+        state.pages.push(createDefaultBookletPage(i, state.pageCount));
       }
-      if (total > 1) {
-        spreads.push([total - 1]); // Tył książeczki solo
-      }
-      return spreads;
-    }
-
-    // Oblicza impozycję drukarską (Saddle-Stitch / Zeszytową) na arkusze A4
-    // Zwraca tablicę arkuszy: { sheetNumber, side: 'Awers (Przód)' | 'Rewers (Tył)', leftPageIdx, rightPageIdx }
-    function calculateBookletImposition(total) {
-      if (total === 2) {
-        // Pojedyncza karta 120x120mm drukowana dwustronnie (przód str. 1, tył str. 2)
-        return [
-          { sheetNumber: 1, side: 'Awers (Przód karty)', single: true, pageIdx: 0 },
-          { sheetNumber: 1, side: 'Rewers (Tył karty)', single: true, pageIdx: 1 }
-        ];
-      }
-
-      if (total === 6) {
-        // 6 stron: harmonijka / 3 panele po 120mm (360mm) nie mieści się w poziomie na A4 (297mm),
-        // więc standardowo układa się jako 1 rozkładówka 4-stronicowa + 1 wkładka 2-stronicowa
-        return [
-          { sheetNumber: 1, side: 'Awers arkusza 1', leftPageIdx: 5, rightPageIdx: 0 },
-          { sheetNumber: 1, side: 'Rewers arkusza 1', leftPageIdx: 1, rightPageIdx: 4 },
-          { sheetNumber: 2, side: 'Awers arkusza 2 (wklejka)', single: true, pageIdx: 2 },
-          { sheetNumber: 2, side: 'Rewers arkusza 2 (wklejka)', single: true, pageIdx: 3 }
-        ];
-      }
-
-      // Standardowa impozycja zeszytowa (Saddle-Stitch) dla wielokrotności 4 (4, 8, 12, 16)
-      const sheetsCount = total / 4;
-      const sheets = [];
-      for (let s = 0; s < sheetsCount; s++) {
-        const outerLeft = total - 1 - (s * 2);
-        const outerRight = s * 2;
-        const innerLeft = (s * 2) + 1;
-        const innerRight = total - 2 - (s * 2);
-
-        sheets.push({
-          sheetNumber: s + 1,
-          side: `Arkusz ${s + 1} — Awers (Zewnętrzny)`,
-          leftPageIdx: outerLeft,
-          rightPageIdx: outerRight
-        });
-        sheets.push({
-          sheetNumber: s + 1,
-          side: `Arkusz ${s + 1} — Rewers (Wewnętrzny)`,
-          leftPageIdx: innerLeft,
-          rightPageIdx: innerRight
-        });
-      }
-      return sheets;
+      state.inlay = createDefaultInlay();
+      const sel = document.getElementById('page-count-select');
+      if (sel) sel.value = String(state.pageCount);
     }
 
     function getActiveSurface() {
       if (state.mode === 'inlay') return state.inlay;
-      return state.pages[state.activePageIndex];
+      if (state.mode === 'booklet') return state.pages[state.activePageIndex];
+      return null;
     }
 
-    // =========================================================================
-    // ZARZĄDZANIE TRYBAMI, STRONAMI I WARSTWAMI
-    // =========================================================================
     function setMode(newMode) {
       state.mode = newMode;
       state.selectedLayerId = null;
 
-      // Aktualizacja przycisków w nagłówku
-      ['booklet', 'inlay', 'imposition'].forEach(m => {
-        const btn = document.getElementById('tab-' + m);
-        if (m === newMode) {
+      const tabs = ['booklet', 'inlay', 'imposition'];
+      tabs.forEach(t => {
+        const btn = document.getElementById('tab-' + t);
+        if (!btn) return;
+        if (t === newMode) {
           btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow';
         } else {
           btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-white';
         }
       });
 
-      // Widoczność paneli lewej kolumny
-      document.getElementById('booklet-pages-panel').classList.toggle('hidden', newMode === 'inlay');
+      document.getElementById('booklet-pages-panel').classList.toggle('hidden', newMode !== 'booklet');
       document.getElementById('inlay-info-panel').classList.toggle('hidden', newMode !== 'inlay');
       document.getElementById('spread-toggle-wrap').classList.toggle('hidden', newMode !== 'booklet');
 
@@ -898,31 +883,32 @@
     }
 
     function changeBookletPageCount(newCount) {
+      if (newCount === state.pageCount) return;
       const oldPages = [...state.pages];
-      if (newCount > oldPages.length) {
-        for (let i = oldPages.length; i < newCount; i++) {
-          oldPages.push(createEmptyBookletPage(i, newCount));
+      const updated = [];
+      for (let i = 0; i < newCount; i++) {
+        if (i < oldPages.length - 1 && i < newCount - 1) {
+          updated.push(oldPages[i]);
+        } else if (i === newCount - 1 && oldPages.length > 1) {
+          // Zachowaj tylną okładkę jako ostatnią stronę
+          updated.push(oldPages[oldPages.length - 1]);
+        } else {
+          updated.push(createDefaultBookletPage(i, newCount));
         }
-      } else if (newCount < oldPages.length) {
-        oldPages.length = newCount;
       }
-      state.pages = oldPages;
       state.pageCount = newCount;
+      state.pages = updated;
       if (state.activePageIndex >= newCount) {
         state.activePageIndex = newCount - 1;
       }
       state.selectedLayerId = null;
-      showToast(`Zmieniono objętość książeczki na ${newCount} stron.`);
       renderAll();
+      showToast(`Zmieniono objętość książeczki na ${newCount} stron.`);
     }
 
     function selectBookletPage(idx) {
       state.activePageIndex = idx;
       state.selectedLayerId = null;
-      if (state.mode === 'imposition') {
-        setMode('booklet');
-        return;
-      }
       renderAll();
     }
 
@@ -931,10 +917,157 @@
       renderWorkspace();
     }
 
+    function getBookletPageRoleName(idx, total) {
+      if (idx === 0) return 'Str. 1 (Okładka przód)';
+      if (idx === total - 1) return `Str. ${idx + 1} (Okładka tył)`;
+      return `Str. ${idx + 1} (Wnętrze)`;
+    }
+
+    // Zwraca pary stron widoczne po otwarciu książeczki (do podglądu rozkładówki)
+    function getEditorialSpreads(total) {
+      if (total === 2) return [[0], [1]];
+      const spreads = [[0]]; // Okładka przód osobno
+      for (let i = 1; i < total - 1; i += 2) {
+        spreads.push([i, i + 1]);
+      }
+      spreads.push([total - 1]); // Okładka tył osobno
+      return spreads;
+    }
+
+    // Oblicza impozycję zeszytową (Saddle-Stitch Imposition) na arkusze A4 do druku dwustronnego
+    function calculateBookletImposition(total) {
+      if (total === 2) {
+        return [
+          { side: 'Arkusz 1 — Awers (Przód)', single: true, pageIdx: 0 },
+          { side: 'Arkusz 1 — Rewers (Tył)', single: true, pageIdx: 1 }
+        ];
+      }
+      const sheets = [];
+      const sheetCount = total / 2;
+      for (let s = 0; s < sheetCount; s++) {
+        const isFront = s % 2 === 0;
+        if (isFront) {
+          // Awers arkusza: po lewej strona z końca, po prawej strona z początku
+          sheets.push({
+            side: `Arkusz ${Math.floor(s / 2) + 1} — Awers`,
+            single: false,
+            leftPageIdx: total - 1 - s,
+            rightPageIdx: s
+          });
+        } else {
+          // Rewers arkusza: po lewej strona parzysta z początku, po prawej z końca
+          sheets.push({
+            side: `Arkusz ${Math.floor(s / 2) + 1} — Rewers`,
+            single: false,
+            leftPageIdx: s,
+            rightPageIdx: total - 1 - s
+          });
+        }
+      }
+      return sheets;
+    }
+
     function toggleGuides() {
       state.showSafeMargin = document.getElementById('guides-safe-checkbox').checked;
       state.showFoldMarks = document.getElementById('guides-fold-checkbox').checked;
       renderWorkspace();
+    }
+
+    function toggleSnapAxes(checked) {
+      state.snapToAxes = checked;
+      showToast(checked ? 'Włączono przyciąganie do osi symetrii.' : 'Wyłączono przyciąganie do osi symetrii.');
+    }
+
+    // Zwraca rzeczywiste wymiary pudełka warstwy z uwzględnieniem obrotu (np. ±90° na grzbiecie)
+    function getLayerEffectiveBox(layer) {
+      const domEl = document.getElementById('dom-layer-' + layer.id);
+      const pxPerMm = BASE_PX_PER_MM * state.zoom;
+      const rawW = layer.w;
+      const rawH = layer.type === 'image'
+        ? layer.h
+        : (domEl ? +(domEl.offsetHeight / pxPerMm).toFixed(2) : Math.max(6, layer.fontSize * 0.45));
+
+      const rot = Math.abs(layer.rotation || 0) % 180;
+      const isVertical = rot === 90;
+      // Ponieważ transform-origin to 'center center', wizualny środek to zawsze (layer.x + rawW/2, layer.y + rawH/2)
+      return {
+        rawW,
+        rawH,
+        visualW: isVertical ? rawH : rawW,
+        visualH: isVertical ? rawW : rawH,
+        centerX: layer.x + rawW / 2,
+        centerY: layer.y + rawH / 2
+      };
+    }
+
+    // Zwraca zakres współrzędnych (startX, endX, axisX, axisY) wybranej strefy odniesienia
+    function getReferenceZoneBounds() {
+      if (state.mode === 'inlay') {
+        const zoneSel = document.getElementById('inlay-align-zone');
+        const zone = zoneSel ? zoneSel.value : 'full';
+        if (zone === 'left-spine') {
+          return { minX: 0, maxX: SPINE_W_MM, axisX: SPINE_W_MM / 2, minY: 0, maxY: INLAY_H_MM, axisY: INLAY_H_MM / 2, margin: 1 };
+        }
+        if (zone === 'right-spine') {
+          return { minX: INLAY_TOTAL_W_MM - SPINE_W_MM, maxX: INLAY_TOTAL_W_MM, axisX: INLAY_TOTAL_W_MM - SPINE_W_MM / 2, minY: 0, maxY: INLAY_H_MM, axisY: INLAY_H_MM / 2, margin: 1 };
+        }
+        if (zone === 'back') {
+          return { minX: SPINE_W_MM, maxX: INLAY_TOTAL_W_MM - SPINE_W_MM, axisX: INLAY_TOTAL_W_MM / 2, minY: 0, maxY: INLAY_H_MM, axisY: INLAY_H_MM / 2, margin: 4 };
+        }
+        return { minX: 0, maxX: INLAY_TOTAL_W_MM, axisX: INLAY_TOTAL_W_MM / 2, minY: 0, maxY: INLAY_H_MM, axisY: INLAY_H_MM / 2, margin: 4 };
+      }
+      return { minX: 0, maxX: BOOKLET_W_MM, axisX: BOOKLET_W_MM / 2, minY: 0, maxY: BOOKLET_H_MM, axisY: BOOKLET_H_MM / 2, margin: 4 };
+    }
+
+    // Wyrównanie wybranego elementu względem osi symetrii ('x', 'y' lub 'both')
+    function alignLayerToSymmetry(axis) {
+      const layer = getSelectedLayer();
+      if (!layer) return;
+      const box = getLayerEffectiveBox(layer);
+      const zone = getReferenceZoneBounds();
+
+      if (axis === 'x' || axis === 'both') {
+        layer.x = +(zone.axisX - box.rawW / 2).toFixed(2);
+      }
+      if (axis === 'y' || axis === 'both') {
+        layer.y = +(zone.axisY - box.rawH / 2).toFixed(2);
+      }
+      renderAll();
+    }
+
+    // Wyrównanie wybranego elementu do krawędzi bezpiecznych strefy
+    function alignLayerToEdge(edge) {
+      const layer = getSelectedLayer();
+      if (!layer) return;
+      const box = getLayerEffectiveBox(layer);
+      const zone = getReferenceZoneBounds();
+      const offsetX = (box.visualW - box.rawW) / 2;
+      const offsetY = (box.visualH - box.rawH) / 2;
+
+      if (edge === 'left') {
+        layer.x = +(zone.minX + zone.margin + offsetX).toFixed(2);
+      } else if (edge === 'right') {
+        layer.x = +(zone.maxX - zone.margin - box.visualW + offsetX).toFixed(2);
+      } else if (edge === 'top') {
+        layer.y = +(zone.minY + zone.margin + offsetY).toFixed(2);
+      } else if (edge === 'bottom') {
+        layer.y = +(zone.maxY - zone.margin - box.visualH + offsetY).toFixed(2);
+      }
+      renderAll();
+    }
+
+    // Dopasowuje szerokość ramki tekstowej symetrycznie do strony/sekcji i centruje tekst
+    function fitTextSymmetricToPage() {
+      const layer = getSelectedLayer();
+      if (!layer || layer.type !== 'text') return;
+      const zone = getReferenceZoneBounds();
+      const sideMargin = state.mode === 'inlay' && zone.maxX - zone.minX < 20 ? 1 : 8;
+      const newW = +((zone.maxX - zone.minX) - sideMargin * 2).toFixed(1);
+      layer.w = Math.max(10, newW);
+      layer.x = +(zone.axisX - layer.w / 2).toFixed(2);
+      layer.align = 'center';
+      renderAll();
+      showToast('Dopasowano ramkę symetrycznie względem osi X i wyśrodkowano tekst.');
     }
 
     function adjustZoom(delta) {
@@ -1118,20 +1251,11 @@
     }
 
     function centerLayerHorizontally() {
-      const layer = getSelectedLayer();
-      if (!layer) return;
-      const surfaceW = state.mode === 'inlay' ? INLAY_TOTAL_W_MM : BOOKLET_W_MM;
-      layer.x = +((surfaceW - layer.w) / 2).toFixed(1);
-      renderAll();
+      alignLayerToSymmetry('x');
     }
 
     function centerLayerVertically() {
-      const layer = getSelectedLayer();
-      if (!layer) return;
-      const surfaceH = state.mode === 'inlay' ? INLAY_H_MM : BOOKLET_H_MM;
-      const approxH = layer.type === 'image' ? layer.h : 10;
-      layer.y = +((surfaceH - approxH) / 2).toFixed(1);
-      renderAll();
+      alignLayerToSymmetry('y');
     }
 
     function moveLayerOrder(id, dir) {
@@ -1192,8 +1316,45 @@
       const dxMm = (e.clientX - dragState.startMouseX) / pxPerMm;
       const dyMm = (e.clientY - dragState.startMouseY) / pxPerMm;
 
-      layer.x = +(dragState.origX + dxMm).toFixed(1);
-      layer.y = +(dragState.origY + dyMm).toFixed(1);
+      let nextX = +(dragState.origX + dxMm).toFixed(1);
+      let nextY = +(dragState.origY + dyMm).toFixed(1);
+
+      let snappedXAxis = null;
+      let snappedYAxis = null;
+
+      // Magnetyczne przyciąganie do osi symetrii (Smart Guides / Snap)
+      if (state.snapToAxes) {
+        const snapThresholdMm = 1.6;
+        const box = getLayerEffectiveBox(layer);
+        const centerX = nextX + box.rawW / 2;
+        const centerY = nextY + box.rawH / 2;
+
+        // Kandydaci pionowych osi symetrii (X)
+        const xAxes = state.mode === 'inlay'
+          ? [SPINE_W_MM / 2, INLAY_TOTAL_W_MM / 2, INLAY_TOTAL_W_MM - SPINE_W_MM / 2]
+          : [BOOKLET_W_MM / 2];
+
+        for (const ax of xAxes) {
+          if (Math.abs(centerX - ax) <= snapThresholdMm) {
+            nextX = +(ax - box.rawW / 2).toFixed(2);
+            snappedXAxis = ax;
+            break;
+          }
+        }
+
+        // Kandydat poziomej osi symetrii (Y)
+        const yAxis = state.mode === 'inlay' ? INLAY_H_MM / 2 : BOOKLET_H_MM / 2;
+        if (Math.abs(centerY - yAxis) <= snapThresholdMm) {
+          nextY = +(yAxis - box.rawH / 2).toFixed(2);
+          snappedYAxis = yAxis;
+        }
+      }
+
+      layer.x = nextX;
+      layer.y = nextY;
+
+      // Wyświetlenie dynamicznych linii pomocniczych (Smart Guides) na aktywnym arkuszu
+      updateActiveSmartGuides(snappedXAxis, snappedYAxis);
 
       const el = document.getElementById('dom-layer-' + layer.id);
       if (el) {
@@ -1204,9 +1365,45 @@
       document.getElementById('prop-y').value = layer.y;
     });
 
+    function updateActiveSmartGuides(snappedXAxis, snappedYAxis) {
+      const activeCard = document.querySelector('[data-active-surface="true"]');
+      if (!activeCard) return;
+
+      let vLine = activeCard.querySelector('.smart-guide-v');
+      let hLine = activeCard.querySelector('.smart-guide-h');
+      const pxPerMm = BASE_PX_PER_MM * state.zoom;
+
+      if (snappedXAxis !== null) {
+        if (!vLine) {
+          vLine = document.createElement('div');
+          vLine.className = 'smart-guide-v absolute top-0 bottom-0 pointer-events-none z-40 border-l border-dashed border-fuchsia-400 shadow-[0_0_8px_rgba(232,121,249,0.8)]';
+          vLine.innerHTML = `<span class="absolute top-1 left-1 text-[9px] font-mono bg-fuchsia-600 text-white px-1 rounded">Oś X: ${snappedXAxis}mm</span>`;
+          activeCard.appendChild(vLine);
+        }
+        vLine.style.left = (snappedXAxis * pxPerMm) + 'px';
+        vLine.querySelector('span').textContent = `Oś X: ${snappedXAxis}mm`;
+      } else if (vLine) {
+        vLine.remove();
+      }
+
+      if (snappedYAxis !== null) {
+        if (!hLine) {
+          hLine = document.createElement('div');
+          hLine.className = 'smart-guide-h absolute left-0 right-0 pointer-events-none z-40 border-t border-dashed border-fuchsia-400 shadow-[0_0_8px_rgba(232,121,249,0.8)]';
+          hLine.innerHTML = `<span class="absolute left-1 top-1 text-[9px] font-mono bg-fuchsia-600 text-white px-1 rounded">Oś Y: ${snappedYAxis}mm</span>`;
+          activeCard.appendChild(hLine);
+        }
+        hLine.style.top = (snappedYAxis * pxPerMm) + 'px';
+        hLine.querySelector('span').textContent = `Oś Y: ${snappedYAxis}mm`;
+      } else if (hLine) {
+        hLine.remove();
+      }
+    }
+
     window.addEventListener('mouseup', () => {
       if (dragState) {
         dragState = null;
+        updateActiveSmartGuides(null, null);
         renderThumbnails();
       }
     });
@@ -1694,6 +1891,8 @@
       emptyMsg.classList.add('hidden');
       form.classList.remove('hidden');
 
+      document.getElementById('inlay-align-target-wrap').classList.toggle('hidden', state.mode !== 'inlay');
+
       document.getElementById('prop-x').value = layer.x;
       document.getElementById('prop-y').value = layer.y;
       document.getElementById('prop-w').value = layer.w;
@@ -1716,8 +1915,9 @@
         document.getElementById('btn-italic').classList.toggle('bg-indigo-600', !!layer.italic);
         document.getElementById('btn-uppercase').classList.toggle('bg-indigo-600', !!layer.uppercase);
 
-        ['left', 'center', 'right'].forEach(al => {
-          document.getElementById('btn-align-' + al).classList.toggle('bg-indigo-600', (layer.align || 'left') === al);
+        ['left', 'center', 'right', 'justify'].forEach(al => {
+          const btn = document.getElementById('btn-align-' + al);
+          if (btn) btn.classList.toggle('bg-indigo-600', (layer.align || 'left') === al);
         });
       } else {
         document.getElementById('prop-img-h').value = layer.h;
