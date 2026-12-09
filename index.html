@@ -224,13 +224,17 @@
             <i data-lucide="list-music" class="w-3.5 h-3.5 text-emerald-400"></i>
             <span>Tracklista</span>
           </button>
+          <button onclick="addTextLayer('ascii')" class="px-2.5 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
+            <i data-lucide="terminal" class="w-3.5 h-3.5 text-cyan-400"></i>
+            <span>ASCII Art</span>
+          </button>
           <button onclick="addTextLayer('spine')" class="px-2.5 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition">
             <i data-lucide="rotate-cw" class="w-3.5 h-3.5 text-amber-400"></i>
             <span>Tekst grzbietu</span>
           </button>
-          <label class="px-2.5 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center gap-1.5 transition cursor-pointer">
+          <label class="col-span-2 px-2.5 py-2 rounded-lg bg-studio-800 hover:bg-studio-700 border border-studio-700 text-xs font-medium text-slate-200 flex items-center justify-center gap-1.5 transition cursor-pointer">
             <i data-lucide="image-plus" class="w-3.5 h-3.5 text-pink-400"></i>
-            <span>Grafika / Logo</span>
+            <span>Grafika / Logo (PNG, JPG, SVG)</span>
             <input type="file" accept="image/*" class="hidden" onchange="addImageLayer(event)" />
           </label>
         </div>
@@ -482,9 +486,18 @@
           <!-- Sekcja właściwości TEKSTU -->
           <div id="text-only-props" class="space-y-3">
             <div>
-              <label class="text-xs text-slate-400 block mb-1">Treść tekstu</label>
-              <textarea id="prop-text" rows="4" oninput="updateSelectedLayer('text', this.value)" class="w-full bg-studio-800 border border-studio-700 rounded-lg p-2 text-xs text-white focus:outline-none focus:border-indigo-500"></textarea>
+              <label class="text-xs text-slate-400 block mb-1">Treść tekstu / ASCII Art</label>
+              <textarea id="prop-text" rows="5" wrap="off" oninput="updateSelectedLayer('text', this.value)" class="w-full bg-studio-800 border border-studio-700 rounded-lg p-2 text-xs font-mono text-white focus:outline-none focus:border-indigo-500 overflow-x-auto"></textarea>
             </div>
+
+            <!-- Tryb zachowania wierszy (niezbędne dla ASCII artu i tabel) -->
+            <label class="flex items-center justify-between bg-studio-850 border border-studio-800 rounded-lg px-2.5 py-2 cursor-pointer">
+              <div>
+                <div class="text-[11px] font-semibold text-cyan-300">Nie zawijaj wierszy (ASCII Art)</div>
+                <div class="text-[10px] text-slate-400">Zachowuje dokładny układ spacji i znaków w PDF</div>
+              </div>
+              <input type="checkbox" id="prop-nowrap" onchange="updateSelectedLayer('noWrap', this.checked)" class="w-4 h-4 rounded text-indigo-600 bg-studio-900 border-studio-600" />
+            </label>
 
             <div>
               <label class="text-xs text-slate-400 block mb-1">Krój pisma (Czcionka)</label>
@@ -493,14 +506,15 @@
                 <option value="'Space Grotesk', sans-serif">Space Grotesk (Geometryczny)</option>
                 <option value="'Oswald', sans-serif">Oswald (Wysoki / Okładkowy)</option>
                 <option value="'Playfair Display', serif">Playfair Display (Klasyczny Serif)</option>
-                <option value="'JetBrains Mono', monospace">JetBrains Mono (Techniczny / Tracklista)</option>
+                <option value="'JetBrains Mono', monospace">JetBrains Mono (Monospace / ASCII Art)</option>
+                <option value="'Courier New', monospace">Courier New (Klasyczny ASCII)</option>
               </select>
             </div>
 
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="text-xs text-slate-400 block mb-1">Rozmiar (pt)</label>
-                <input type="number" id="prop-fontsize" min="4" max="120" step="0.5" oninput="updateSelectedLayer('fontSize', parseFloat(this.value))" class="w-full bg-studio-800 border border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
+                <input type="number" id="prop-fontsize" min="2" max="120" step="0.5" oninput="updateSelectedLayer('fontSize', parseFloat(this.value))" class="w-full bg-studio-800 border border-studio-700 rounded-lg px-2.5 py-1.5 text-xs font-mono text-white" />
               </div>
               <div>
                 <label class="text-xs text-slate-400 block mb-1">Kolor tekstu</label>
@@ -536,7 +550,7 @@
             <div class="grid grid-cols-2 gap-2">
               <div>
                 <label class="text-[11px] text-slate-400 block mb-1">Interlinia</label>
-                <input type="number" step="0.05" min="0.8" max="2.5" id="prop-lineheight" oninput="updateSelectedLayer('lineHeight', parseFloat(this.value))" class="w-full bg-studio-800 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white" />
+                <input type="number" step="0.05" min="0.6" max="2.5" id="prop-lineheight" oninput="updateSelectedLayer('lineHeight', parseFloat(this.value))" class="w-full bg-studio-800 border border-studio-700 rounded px-2 py-1 text-xs font-mono text-white" />
               </div>
               <div>
                 <label class="text-[11px] text-slate-400 block mb-1">Odstęp liter (px)</label>
@@ -845,65 +859,57 @@
     function initDefaultProject() {
       state.pageCount = 4;
       state.activePageIndex = 0;
+      state.selectedLayerId = null;
       state.pages = [];
+
       for (let i = 0; i < state.pageCount; i++) {
         state.pages.push(createDefaultBookletPage(i, state.pageCount));
       }
       state.inlay = createDefaultInlay();
+
       const sel = document.getElementById('page-count-select');
-      if (sel) sel.value = String(state.pageCount);
+      if (sel) sel.value = '4';
+    }
+
+    // =========================================================================
+    // ZARZĄDZANIE TRYBAMI, STRONAMI, WARSTWAMI I OSIAMI SYMETRII
+    // =========================================================================
+    function getBookletPageRoleName(index, total) {
+      if (index === 0) return `Str. 1 (Okładka przód)`;
+      if (index === total - 1) return `Str. ${total} (Okładka tył)`;
+      return `Strona ${index + 1}`;
     }
 
     function getActiveSurface() {
       if (state.mode === 'inlay') return state.inlay;
-      if (state.mode === 'booklet') return state.pages[state.activePageIndex];
-      return null;
+      return state.pages[state.activePageIndex] || state.pages[0];
     }
 
-    function setMode(newMode) {
-      state.mode = newMode;
+    function getSelectedLayer() {
+      const surface = getActiveSurface();
+      if (!surface || !state.selectedLayerId) return null;
+      return surface.layers.find(l => l.id === state.selectedLayerId) || null;
+    }
+
+    function setMode(mode) {
+      state.mode = mode;
       state.selectedLayerId = null;
 
-      const tabs = ['booklet', 'inlay', 'imposition'];
-      tabs.forEach(t => {
-        const btn = document.getElementById('tab-' + t);
+      ['booklet', 'inlay', 'imposition'].forEach(m => {
+        const btn = document.getElementById('tab-' + m);
         if (!btn) return;
-        if (t === newMode) {
+        if (m === mode) {
           btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition bg-indigo-600 text-white shadow';
         } else {
           btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition text-slate-400 hover:text-white';
         }
       });
 
-      document.getElementById('booklet-pages-panel').classList.toggle('hidden', newMode !== 'booklet');
-      document.getElementById('inlay-info-panel').classList.toggle('hidden', newMode !== 'inlay');
-      document.getElementById('spread-toggle-wrap').classList.toggle('hidden', newMode !== 'booklet');
+      document.getElementById('booklet-pages-panel').classList.toggle('hidden', mode !== 'booklet');
+      document.getElementById('inlay-info-panel').classList.toggle('hidden', mode !== 'inlay');
+      document.getElementById('spread-toggle-wrap').classList.toggle('hidden', mode !== 'booklet');
 
       renderAll();
-    }
-
-    function changeBookletPageCount(newCount) {
-      if (newCount === state.pageCount) return;
-      const oldPages = [...state.pages];
-      const updated = [];
-      for (let i = 0; i < newCount; i++) {
-        if (i < oldPages.length - 1 && i < newCount - 1) {
-          updated.push(oldPages[i]);
-        } else if (i === newCount - 1 && oldPages.length > 1) {
-          // Zachowaj tylną okładkę jako ostatnią stronę
-          updated.push(oldPages[oldPages.length - 1]);
-        } else {
-          updated.push(createDefaultBookletPage(i, newCount));
-        }
-      }
-      state.pageCount = newCount;
-      state.pages = updated;
-      if (state.activePageIndex >= newCount) {
-        state.activePageIndex = newCount - 1;
-      }
-      state.selectedLayerId = null;
-      renderAll();
-      showToast(`Zmieniono objętość książeczki na ${newCount} stron.`);
     }
 
     function selectBookletPage(idx) {
@@ -912,59 +918,82 @@
       renderAll();
     }
 
+    function changeBookletPageCount(newCount) {
+      const oldPages = state.pages;
+      const nextPages = [];
+      for (let i = 0; i < newCount; i++) {
+        if (i < oldPages.length) {
+          nextPages.push(oldPages[i]);
+        } else {
+          nextPages.push(createDefaultBookletPage(i, newCount));
+        }
+      }
+      state.pageCount = newCount;
+      state.pages = nextPages;
+      if (state.activePageIndex >= newCount) {
+        state.activePageIndex = newCount - 1;
+      }
+      state.selectedLayerId = null;
+      renderAll();
+      showToast(`Zmieniono liczbę stron książeczki na ${newCount}.`);
+    }
+
+    function getEditorialSpreads(total) {
+      const spreads = [[0]];
+      for (let i = 1; i < total - 1; i += 2) {
+        if (i + 1 < total - 1) {
+          spreads.push([i, i + 1]);
+        } else {
+          spreads.push([i]);
+        }
+      }
+      if (total > 1) {
+        spreads.push([total - 1]);
+      }
+      return spreads;
+    }
+
+    function calculateBookletImposition(total) {
+      const sheets = [];
+      let left = total - 1;
+      let right = 0;
+      let sheetNum = 1;
+
+      while (left > right) {
+        // Awers arkusza (np. Strona 4 po lewej, Strona 1 po prawej)
+        sheets.push({
+          side: `Arkusz ${sheetNum} — Awers (Zewnętrzny)`,
+          leftPageIdx: left,
+          rightPageIdx: right,
+          single: false
+        });
+        left--;
+        right++;
+
+        // Rewers arkusza (np. Strona 2 po lewej, Strona 3 po prawej)
+        if (left > right) {
+          sheets.push({
+            side: `Arkusz ${sheetNum} — Rewers (Wewnętrzny)`,
+            leftPageIdx: right,
+            rightPageIdx: left,
+            single: false
+          });
+          left--;
+          right++;
+        }
+        sheetNum++;
+      }
+      return sheets;
+    }
+
     function toggleSpreadView(checked) {
       state.spreadView = checked;
       renderWorkspace();
     }
 
-    function getBookletPageRoleName(idx, total) {
-      if (idx === 0) return 'Str. 1 (Okładka przód)';
-      if (idx === total - 1) return `Str. ${idx + 1} (Okładka tył)`;
-      return `Str. ${idx + 1} (Wnętrze)`;
-    }
-
-    // Zwraca pary stron widoczne po otwarciu książeczki (do podglądu rozkładówki)
-    function getEditorialSpreads(total) {
-      if (total === 2) return [[0], [1]];
-      const spreads = [[0]]; // Okładka przód osobno
-      for (let i = 1; i < total - 1; i += 2) {
-        spreads.push([i, i + 1]);
-      }
-      spreads.push([total - 1]); // Okładka tył osobno
-      return spreads;
-    }
-
-    // Oblicza impozycję zeszytową (Saddle-Stitch Imposition) na arkusze A4 do druku dwustronnego
-    function calculateBookletImposition(total) {
-      if (total === 2) {
-        return [
-          { side: 'Arkusz 1 — Awers (Przód)', single: true, pageIdx: 0 },
-          { side: 'Arkusz 1 — Rewers (Tył)', single: true, pageIdx: 1 }
-        ];
-      }
-      const sheets = [];
-      const sheetCount = total / 2;
-      for (let s = 0; s < sheetCount; s++) {
-        const isFront = s % 2 === 0;
-        if (isFront) {
-          // Awers arkusza: po lewej strona z końca, po prawej strona z początku
-          sheets.push({
-            side: `Arkusz ${Math.floor(s / 2) + 1} — Awers`,
-            single: false,
-            leftPageIdx: total - 1 - s,
-            rightPageIdx: s
-          });
-        } else {
-          // Rewers arkusza: po lewej strona parzysta z początku, po prawej z końca
-          sheets.push({
-            side: `Arkusz ${Math.floor(s / 2) + 1} — Rewers`,
-            single: false,
-            leftPageIdx: s,
-            rightPageIdx: total - 1 - s
-          });
-        }
-      }
-      return sheets;
+    function toggleSnapAxes(checked) {
+      state.snapToAxes = checked;
+      showToast(checked ? 'Włączono magnetyczne osie symetrii.' : 'Wyłączono przyciąganie do osi.');
     }
 
     function toggleGuides() {
@@ -973,105 +1002,8 @@
       renderWorkspace();
     }
 
-    function toggleSnapAxes(checked) {
-      state.snapToAxes = checked;
-      showToast(checked ? 'Włączono przyciąganie do osi symetrii.' : 'Wyłączono przyciąganie do osi symetrii.');
-    }
-
-    // Zwraca rzeczywiste wymiary pudełka warstwy z uwzględnieniem obrotu (np. ±90° na grzbiecie)
-    function getLayerEffectiveBox(layer) {
-      const domEl = document.getElementById('dom-layer-' + layer.id);
-      const pxPerMm = BASE_PX_PER_MM * state.zoom;
-      const rawW = layer.w;
-      const rawH = layer.type === 'image'
-        ? layer.h
-        : (domEl ? +(domEl.offsetHeight / pxPerMm).toFixed(2) : Math.max(6, layer.fontSize * 0.45));
-
-      const rot = Math.abs(layer.rotation || 0) % 180;
-      const isVertical = rot === 90;
-      // Ponieważ transform-origin to 'center center', wizualny środek to zawsze (layer.x + rawW/2, layer.y + rawH/2)
-      return {
-        rawW,
-        rawH,
-        visualW: isVertical ? rawH : rawW,
-        visualH: isVertical ? rawW : rawH,
-        centerX: layer.x + rawW / 2,
-        centerY: layer.y + rawH / 2
-      };
-    }
-
-    // Zwraca zakres współrzędnych (startX, endX, axisX, axisY) wybranej strefy odniesienia
-    function getReferenceZoneBounds() {
-      if (state.mode === 'inlay') {
-        const zoneSel = document.getElementById('inlay-align-zone');
-        const zone = zoneSel ? zoneSel.value : 'full';
-        if (zone === 'left-spine') {
-          return { minX: 0, maxX: SPINE_W_MM, axisX: SPINE_W_MM / 2, minY: 0, maxY: INLAY_H_MM, axisY: INLAY_H_MM / 2, margin: 1 };
-        }
-        if (zone === 'right-spine') {
-          return { minX: INLAY_TOTAL_W_MM - SPINE_W_MM, maxX: INLAY_TOTAL_W_MM, axisX: INLAY_TOTAL_W_MM - SPINE_W_MM / 2, minY: 0, maxY: INLAY_H_MM, axisY: INLAY_H_MM / 2, margin: 1 };
-        }
-        if (zone === 'back') {
-          return { minX: SPINE_W_MM, maxX: INLAY_TOTAL_W_MM - SPINE_W_MM, axisX: INLAY_TOTAL_W_MM / 2, minY: 0, maxY: INLAY_H_MM, axisY: INLAY_H_MM / 2, margin: 4 };
-        }
-        return { minX: 0, maxX: INLAY_TOTAL_W_MM, axisX: INLAY_TOTAL_W_MM / 2, minY: 0, maxY: INLAY_H_MM, axisY: INLAY_H_MM / 2, margin: 4 };
-      }
-      return { minX: 0, maxX: BOOKLET_W_MM, axisX: BOOKLET_W_MM / 2, minY: 0, maxY: BOOKLET_H_MM, axisY: BOOKLET_H_MM / 2, margin: 4 };
-    }
-
-    // Wyrównanie wybranego elementu względem osi symetrii ('x', 'y' lub 'both')
-    function alignLayerToSymmetry(axis) {
-      const layer = getSelectedLayer();
-      if (!layer) return;
-      const box = getLayerEffectiveBox(layer);
-      const zone = getReferenceZoneBounds();
-
-      if (axis === 'x' || axis === 'both') {
-        layer.x = +(zone.axisX - box.rawW / 2).toFixed(2);
-      }
-      if (axis === 'y' || axis === 'both') {
-        layer.y = +(zone.axisY - box.rawH / 2).toFixed(2);
-      }
-      renderAll();
-    }
-
-    // Wyrównanie wybranego elementu do krawędzi bezpiecznych strefy
-    function alignLayerToEdge(edge) {
-      const layer = getSelectedLayer();
-      if (!layer) return;
-      const box = getLayerEffectiveBox(layer);
-      const zone = getReferenceZoneBounds();
-      const offsetX = (box.visualW - box.rawW) / 2;
-      const offsetY = (box.visualH - box.rawH) / 2;
-
-      if (edge === 'left') {
-        layer.x = +(zone.minX + zone.margin + offsetX).toFixed(2);
-      } else if (edge === 'right') {
-        layer.x = +(zone.maxX - zone.margin - box.visualW + offsetX).toFixed(2);
-      } else if (edge === 'top') {
-        layer.y = +(zone.minY + zone.margin + offsetY).toFixed(2);
-      } else if (edge === 'bottom') {
-        layer.y = +(zone.maxY - zone.margin - box.visualH + offsetY).toFixed(2);
-      }
-      renderAll();
-    }
-
-    // Dopasowuje szerokość ramki tekstowej symetrycznie do strony/sekcji i centruje tekst
-    function fitTextSymmetricToPage() {
-      const layer = getSelectedLayer();
-      if (!layer || layer.type !== 'text') return;
-      const zone = getReferenceZoneBounds();
-      const sideMargin = state.mode === 'inlay' && zone.maxX - zone.minX < 20 ? 1 : 8;
-      const newW = +((zone.maxX - zone.minX) - sideMargin * 2).toFixed(1);
-      layer.w = Math.max(10, newW);
-      layer.x = +(zone.axisX - layer.w / 2).toFixed(2);
-      layer.align = 'center';
-      renderAll();
-      showToast('Dopasowano ramkę symetrycznie względem osi X i wyśrodkowano tekst.');
-    }
-
     function adjustZoom(delta) {
-      state.zoom = Math.max(0.4, Math.min(2.2, +(state.zoom + delta).toFixed(2)));
+      state.zoom = Math.min(2.2, Math.max(0.4, +(state.zoom + delta).toFixed(2)));
       document.getElementById('zoom-level-label').textContent = Math.round(state.zoom * 100) + '%';
       renderWorkspace();
     }
@@ -1082,88 +1014,25 @@
       renderWorkspace();
     }
 
-    // Dodawanie warstw tekstowych
-    function addTextLayer(presetType) {
-      if (state.mode === 'imposition') setMode('booklet');
-      const surface = getActiveSurface();
-      let layer = {
-        id: 'l-' + Math.random().toString(36).substr(2, 8),
-        type: 'text',
-        name: 'Tekst',
-        text: 'NOWY TEKST',
-        x: 20, y: 50, w: 80, rotation: 0,
-        fontFamily: "'Inter', sans-serif",
-        fontSize: 14, color: '#ffffff',
-        bold: true, italic: false, uppercase: false,
-        align: 'center', lineHeight: 1.2, letterSpacing: 0
-      };
-
-      if (presetType === 'tracklist') {
-        layer.name = 'Tracklista';
-        layer.text = '01. UTWÓR PIERWSZY ......... 03:42\n02. UTWÓR DRUGI ........... 04:15\n03. UTWÓR TRZECI .......... 03:58';
-        layer.fontFamily = "'JetBrains Mono', monospace";
-        layer.fontSize = 8.5;
-        layer.bold = false;
-        layer.align = 'left';
-        layer.lineHeight = 1.6;
-        layer.x = 15;
-        layer.y = 30;
-        layer.w = 90;
-      } else if (presetType === 'spine') {
-        layer.name = 'Tekst grzbietu';
-        layer.text = 'ARTYSTA — TYTUŁ ALBUMU   [CD-001]';
-        layer.fontSize = 7.5;
-        layer.rotation = -90;
-        layer.uppercase = true;
-        layer.letterSpacing = 1;
-        layer.w = 80;
-        layer.x = state.mode === 'inlay' ? -36.75 : 10;
-        layer.y = 56.5;
+    function deselectIfBackdrop(e) {
+      if (e.target.id === 'canvas-viewport' || e.target.id === 'workspace-stage') {
+        state.selectedLayerId = null;
+        renderLayersList();
+        renderInspector();
+        renderWorkspace();
       }
-
-      surface.layers.push(layer);
-      state.selectedLayerId = layer.id;
-      renderAll();
     }
 
-    // Dodawanie warstwy graficznej
-    function addImageLayer(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-      if (state.mode === 'imposition') setMode('booklet');
-
-      const reader = new FileReader();
-      reader.onload = function(e) {
-        const img = new Image();
-        img.onload = function() {
-          const aspect = img.height / img.width;
-          const defaultW = 40;
-          const surface = getActiveSurface();
-          const layer = {
-            id: 'l-' + Math.random().toString(36).substr(2, 8),
-            type: 'image',
-            name: file.name.slice(0, 18),
-            src: e.target.result,
-            x: 40, y: 40,
-            w: defaultW,
-            h: +(defaultW * aspect).toFixed(1),
-            rotation: 0,
-            opacity: 100
-          };
-          surface.layers.push(layer);
-          state.selectedLayerId = layer.id;
-          renderAll();
-          showToast('Dodano grafikę na arkusz.');
-        };
-        img.src = e.target.result;
-      };
-      reader.readAsDataURL(file);
-      event.target.value = '';
+    function selectLayer(id) {
+      state.selectedLayerId = id;
+      renderLayersList();
+      renderInspector();
+      renderWorkspace();
     }
 
-    // Aktualizacja tła strony
     function updatePageBackground(prop, value) {
       const surface = getActiveSurface();
+      if (!surface) return;
       surface[prop] = value;
       renderAll();
     }
@@ -1179,7 +1048,7 @@
         surface.bgPosX = 50;
         surface.bgPosY = 50;
         renderAll();
-        showToast('Ustawiono grafikę tła.');
+        showToast('Dodano grafikę tła strony.');
       };
       reader.readAsDataURL(file);
       event.target.value = '';
@@ -1187,30 +1056,180 @@
 
     function removePageBgImage() {
       const surface = getActiveSurface();
+      if (!surface) return;
       surface.bgImage = null;
       renderAll();
     }
 
-    // Edycja wybranej warstwy
-    function getSelectedLayer() {
-      const surface = getActiveSurface();
-      if (!surface) return null;
-      return surface.layers.find(l => l.id === state.selectedLayerId) || null;
-    }
-
-    function selectLayer(id, pageIdx = null) {
-      if (pageIdx !== null && state.mode === 'booklet') {
-        state.activePageIndex = pageIdx;
+    function addTextLayer(presetType) {
+      if (state.mode === 'imposition') {
+        setMode('booklet');
       }
+      const surface = getActiveSurface();
+      const isInlay = state.mode === 'inlay';
+      const surfW = isInlay ? INLAY_TOTAL_W_MM : BOOKLET_W_MM;
+      const id = 'l-' + Math.random().toString(36).substr(2, 8);
+
+      let layer;
+      if (presetType === 'tracklist') {
+        layer = {
+          id, type: 'text', name: 'Tracklista',
+          text: '01. PIERWSZY UTWÓR ................... 03:45\n02. DRUGI UTWÓR ...................... 04:12',
+          x: 12, y: 30, w: surfW - 24, rotation: 0,
+          fontFamily: "'JetBrains Mono', monospace",
+          fontSize: 7.5, color: '#f1f5f9',
+          bold: false, italic: false, uppercase: false, noWrap: true,
+          align: 'left', lineHeight: 1.55, letterSpacing: 0
+        };
+      } else if (presetType === 'ascii') {
+        layer = {
+          id, type: 'text', name: 'ASCII Art',
+          text:
+            '  .----------------------------.\n' +
+            '  |  [  CD1 ARCHIVE  ]  (o)    |\n' +
+            '  |  ========================  |\n' +
+            '  |   :: LEMIK GOLEMIK ::      |\n' +
+            '  \'----------------------------\'',
+          x: 10, y: 35, w: surfW - 20, rotation: 0,
+          fontFamily: "'JetBrains Mono', monospace",
+          fontSize: 6.5, color: '#38bdf8',
+          bold: false, italic: false, uppercase: false, noWrap: true,
+          align: 'center', lineHeight: 1.05, letterSpacing: 0
+        };
+      } else if (presetType === 'spine') {
+        layer = {
+          id, type: 'text', name: 'Tekst grzbietu',
+          text: 'ARTYSTA — TYTUŁ ALBUMU   [CD-01]',
+          x: isInlay ? -36.75 : 20, y: 56.5, w: 80, rotation: -90,
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontSize: 7.5, color: '#ffffff',
+          bold: true, italic: false, uppercase: true, noWrap: false,
+          align: 'center', lineHeight: 1.1, letterSpacing: 1
+        };
+      } else {
+        layer = {
+          id, type: 'text', name: 'Nowy tekst',
+          text: 'WPISZ TEKST',
+          x: 15, y: 52, w: surfW - 30, rotation: 0,
+          fontFamily: "'Space Grotesk', sans-serif",
+          fontSize: 12, color: '#ffffff',
+          bold: true, italic: false, uppercase: false, noWrap: false,
+          align: 'center', lineHeight: 1.25, letterSpacing: 0.5
+        };
+      }
+
+      surface.layers.push(layer);
       state.selectedLayerId = id;
       renderAll();
     }
 
-    function deselectIfBackdrop(e) {
-      if (e.target.id === 'canvas-viewport' || e.target.id === 'workspace-stage') {
-        state.selectedLayerId = null;
-        renderAll();
+    function addImageLayer(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (state.mode === 'imposition') setMode('booklet');
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const img = new Image();
+        img.onload = function() {
+          const aspect = img.height / img.width;
+          const wMm = 40;
+          const hMm = +(wMm * aspect).toFixed(1);
+          const id = 'l-' + Math.random().toString(36).substr(2, 8);
+          const surface = getActiveSurface();
+          surface.layers.push({
+            id,
+            type: 'image',
+            name: file.name.slice(0, 20),
+            src: e.target.result,
+            x: 40,
+            y: 40,
+            w: wMm,
+            h: hMm,
+            rotation: 0,
+            opacity: 100
+          });
+          state.selectedLayerId = id;
+          renderAll();
+          showToast('Dodano grafikę na arkusz.');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
+    }
+
+    function getLayerEffectiveBox(layer) {
+      const rawW = layer.w || 20;
+      let rawH = layer.h || 10;
+      if (layer.type === 'text') {
+        const lines = (layer.text || '').split('\n').length;
+        const lineMm = (layer.fontSize || 10) * 0.352778 * (layer.lineHeight || 1.2);
+        rawH = Math.max(lineMm, lines * lineMm);
       }
+      return { rawW, rawH };
+    }
+
+    function alignLayerToSymmetry(axis) {
+      const layer = getSelectedLayer();
+      if (!layer) return;
+
+      const box = getLayerEffectiveBox(layer);
+      const isInlay = state.mode === 'inlay';
+      let axisX = BOOKLET_W_MM / 2; // 60 mm
+      const axisY = isInlay ? INLAY_H_MM / 2 : BOOKLET_H_MM / 2; // 59 mm lub 60 mm
+
+      if (isInlay) {
+        const zone = document.getElementById('inlay-align-zone')?.value || 'full';
+        if (zone === 'left-spine') axisX = SPINE_W_MM / 2; // 3.25 mm
+        else if (zone === 'right-spine') axisX = INLAY_TOTAL_W_MM - SPINE_W_MM / 2; // 147.75 mm
+        else axisX = INLAY_TOTAL_W_MM / 2; // 75.5 mm
+      }
+
+      if (axis === 'x' || axis === 'both') {
+        layer.x = +(axisX - box.rawW / 2).toFixed(2);
+      }
+      if (axis === 'y' || axis === 'both') {
+        layer.y = +(axisY - box.rawH / 2).toFixed(2);
+      }
+
+      renderWorkspace();
+      renderInspector();
+      showToast(`Wyrównano względem osi symetrii (${axis.toUpperCase()}).`);
+    }
+
+    function alignLayerToEdge(edge) {
+      const layer = getSelectedLayer();
+      if (!layer) return;
+      const margin = 4;
+      const box = getLayerEffectiveBox(layer);
+      const isInlay = state.mode === 'inlay';
+      const surfW = isInlay ? INLAY_TOTAL_W_MM : BOOKLET_W_MM;
+      const surfH = isInlay ? INLAY_H_MM : BOOKLET_H_MM;
+
+      if (edge === 'left') layer.x = margin;
+      if (edge === 'right') layer.x = +(surfW - margin - box.rawW).toFixed(2);
+      if (edge === 'top') layer.y = margin;
+      if (edge === 'bottom') layer.y = +(surfH - margin - box.rawH).toFixed(2);
+
+      renderWorkspace();
+      renderInspector();
+    }
+
+    function fitTextSymmetricToPage() {
+      const layer = getSelectedLayer();
+      if (!layer || layer.type !== 'text') return;
+      const isInlay = state.mode === 'inlay';
+      const surfW = isInlay ? INLAY_TOTAL_W_MM : BOOKLET_W_MM;
+      const sideMargin = isInlay ? 14 : 10;
+
+      layer.rotation = 0;
+      layer.x = sideMargin;
+      layer.w = surfW - sideMargin * 2;
+      layer.align = 'center';
+
+      renderAll();
+      showToast('Dopasowano ramkę symetrycznie i wyśrodkowano tekst.');
     }
 
     function updateSelectedLayer(prop, value) {
@@ -1596,8 +1615,14 @@
           el.style.textAlign = layer.align || 'left';
           el.style.lineHeight = layer.lineHeight || 1.2;
           el.style.letterSpacing = ((layer.letterSpacing || 0) * 0.25 * pxPerMm) + 'px';
-          el.style.whiteSpace = 'pre-wrap';
-          el.style.wordBreak = 'break-word';
+          el.style.fontVariantLigatures = 'none';
+          if (layer.noWrap) {
+            el.style.whiteSpace = 'pre';
+            el.style.wordBreak = 'normal';
+          } else {
+            el.style.whiteSpace = 'pre-wrap';
+            el.style.wordBreak = 'break-word';
+          }
           el.textContent = layer.text;
         } else if (layer.type === 'image') {
           el.style.height = (layer.h * pxPerMm) + 'px';
@@ -1904,6 +1929,7 @@
 
       if (isText) {
         document.getElementById('prop-text').value = layer.text;
+        document.getElementById('prop-nowrap').checked = !!layer.noWrap;
         document.getElementById('prop-font').value = layer.fontFamily;
         document.getElementById('prop-fontsize').value = layer.fontSize;
         document.getElementById('prop-color').value = layer.color;
@@ -1970,6 +1996,11 @@
     // RENDEROWANIE OFFSCREEN WYSOKIEJ ROZDZIELCZOŚCI (300 DPI) DO PNG I PDF
     // =========================================================================
     async function renderSurfaceToHighResCanvas(surface, widthMm, heightMm, bleedMm = 0) {
+      // Upewniamy się, że czcionki z Google Fonts są w pełni załadowane przed rysowaniem na Canvas 300 DPI
+      if (document.fonts && document.fonts.ready) {
+        await document.fonts.ready;
+      }
+
       // 300 DPI = 11.811 px/mm
       const pxPerMm = 11.811;
       const totalW = Math.round((widthMm + bleedMm * 2) * pxPerMm);
@@ -2038,28 +2069,48 @@
           ctx.fillStyle = layer.color || '#ffffff';
           ctx.textBaseline = 'top';
 
+          // Obsługa odstępu liter i wyłączenie ligatur (kluczowe dla ASCII Art)
+          const letterSpacingPx = (layer.letterSpacing || 0) * 0.25 * pxPerMm;
+          if ('letterSpacing' in ctx) {
+            ctx.letterSpacing = `${letterSpacingPx}px`;
+          }
+          if ('fontVariantCaps' in ctx) {
+            ctx.fontVariantCaps = 'normal';
+          }
+
           const rawText = layer.uppercase ? layer.text.toUpperCase() : layer.text;
           const paragraphs = rawText.split('\n');
           const wrappedLines = [];
 
-          // Zawijanie wierszy zgodnie z szerokością pola (lw)
-          for (const para of paragraphs) {
-            if (para === '') {
-              wrappedLines.push('');
-              continue;
+          // Wykrywanie czy warstwa to ASCII Art / kod z wielokrotnymi spacjami lub włączonym noWrap
+          const hasAsciiSpacing = / {2,}/.test(rawText);
+          const preserveLines = !!layer.noWrap || hasAsciiSpacing;
+
+          if (preserveLines) {
+            // Wierny tryb 1:1 bez łamania i zjadania spacji
+            for (const para of paragraphs) {
+              wrappedLines.push(para);
             }
-            const words = para.split(' ');
-            let currentLine = '';
-            for (const word of words) {
-              const testLine = currentLine ? currentLine + ' ' + word : word;
-              if (ctx.measureText(testLine).width > lw && currentLine) {
-                wrappedLines.push(currentLine);
-                currentLine = word;
-              } else {
-                currentLine = testLine;
+          } else {
+            // Zawijanie wierszy dla zwykłych akapitów tekstowych
+            for (const para of paragraphs) {
+              if (para === '') {
+                wrappedLines.push('');
+                continue;
               }
+              const words = para.split(' ');
+              let currentLine = '';
+              for (const word of words) {
+                const testLine = currentLine ? currentLine + ' ' + word : word;
+                if (ctx.measureText(testLine).width > lw && currentLine) {
+                  wrappedLines.push(currentLine);
+                  currentLine = word;
+                } else {
+                  currentLine = testLine;
+                }
+              }
+              wrappedLines.push(currentLine);
             }
-            wrappedLines.push(currentLine);
           }
 
           const totalTextH = Math.max(lineHeightPx, wrappedLines.length * lineHeightPx);
