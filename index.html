@@ -955,34 +955,50 @@
 
     function calculateBookletImposition(total) {
       const sheets = [];
-      let left = total - 1;
-      let right = 0;
-      let sheetNum = 1;
 
-      while (left > right) {
-        // Awers arkusza (np. Strona 4 po lewej, Strona 1 po prawej)
+      // Przypadek 2-stronicowy: pojedyncza karta 120x120 mm drukowana dwustronnie (przód: str. 1, tył: str. 2)
+      if (total === 2) {
         sheets.push({
-          side: `Arkusz ${sheetNum} — Awers (Zewnętrzny)`,
-          leftPageIdx: left,
-          rightPageIdx: right,
+          side: 'Arkusz 1 — Awers (Okładka przód)',
+          pageIdx: 0,
+          single: true
+        });
+        sheets.push({
+          side: 'Arkusz 1 — Rewers (Okładka tył)',
+          pageIdx: 1,
+          single: true
+        });
+        return sheets;
+      }
+
+      // Standardowa impozycja zeszytowa (saddle-stitch): liczba stron dopełniana w razie potrzeby do wielokrotności 4
+      // Przykład dla 8 stron:
+      // Arkusz 1 Awers: [8 | 1], Rewers: [2 | 7]
+      // Arkusz 2 Awers: [6 | 3], Rewers: [4 | 5]
+      const paddedTotal = Math.ceil(total / 4) * 4;
+      const numSheets = paddedTotal / 4;
+
+      for (let s = 0; s < numSheets; s++) {
+        const frontLeft = paddedTotal - 1 - 2 * s;
+        const frontRight = 2 * s;
+        const backLeft = 2 * s + 1;
+        const backRight = paddedTotal - 2 - 2 * s;
+
+        sheets.push({
+          side: `Arkusz ${s + 1} z ${numSheets} — Awers (Zewnętrzny)`,
+          leftPageIdx: frontLeft < total ? frontLeft : null,
+          rightPageIdx: frontRight < total ? frontRight : null,
           single: false
         });
-        left--;
-        right++;
 
-        // Rewers arkusza (np. Strona 2 po lewej, Strona 3 po prawej)
-        if (left > right) {
-          sheets.push({
-            side: `Arkusz ${sheetNum} — Rewers (Wewnętrzny)`,
-            leftPageIdx: right,
-            rightPageIdx: left,
-            single: false
-          });
-          left--;
-          right++;
-        }
-        sheetNum++;
+        sheets.push({
+          side: `Arkusz ${s + 1} z ${numSheets} — Rewers (Wewnętrzny)`,
+          leftPageIdx: backLeft < total ? backLeft : null,
+          rightPageIdx: backRight < total ? backRight : null,
+          single: false
+        });
       }
+
       return sheets;
     }
 
@@ -1826,11 +1842,14 @@
           } else {
             const spreadBox = document.createElement('div');
             spreadBox.className = 'flex items-center relative';
-            const leftP = buildSurfaceDOM(state.pages[sheet.leftPageIdx], BOOKLET_W_MM, BOOKLET_H_MM, {
+            const leftSurface = sheet.leftPageIdx !== null ? state.pages[sheet.leftPageIdx] : createEmptySurface('#ffffff');
+            const rightSurface = sheet.rightPageIdx !== null ? state.pages[sheet.rightPageIdx] : createEmptySurface('#ffffff');
+
+            const leftP = buildSurfaceDOM(leftSurface, BOOKLET_W_MM, BOOKLET_H_MM, {
               readOnly: true,
               scaleMultiplier: sheetScale
             });
-            const rightP = buildSurfaceDOM(state.pages[sheet.rightPageIdx], BOOKLET_W_MM, BOOKLET_H_MM, {
+            const rightP = buildSurfaceDOM(rightSurface, BOOKLET_W_MM, BOOKLET_H_MM, {
               readOnly: true,
               scaleMultiplier: sheetScale
             });
@@ -1846,9 +1865,11 @@
           // Stopka informacyjna na arkuszu A4
           const footerNote = document.createElement('div');
           footerNote.className = 'absolute bottom-2 left-4 right-4 flex justify-between text-[9px] font-mono text-slate-500';
+          const leftLabel = sheet.leftPageIdx !== null ? `Strona ${sheet.leftPageIdx + 1}` : 'Pusta (wakat)';
+          const rightLabel = sheet.rightPageIdx !== null ? `Strona ${sheet.rightPageIdx + 1}` : 'Pusta (wakat)';
           footerNote.innerHTML = sheet.single
             ? `<span>Strona ${sheet.pageIdx + 1} (120×120 mm)</span><span>Skala 1:1 — A4</span>`
-            : `<span>Lewa: Strona ${sheet.leftPageIdx + 1} | Prawa: Strona ${sheet.rightPageIdx + 1} (240×120 mm)</span><span>Linia środkowa = zgięcie</span>`;
+            : `<span>Lewa: ${leftLabel} | Prawa: ${rightLabel} (240×120 mm)</span><span>Linia środkowa = zgięcie</span>`;
           a4.appendChild(footerNote);
 
           sheetWrap.appendChild(a4);
@@ -2282,8 +2303,11 @@
               const x = (pageW - spreadW) / 2;  // 28.5 mm marginesu z lewej i prawej
               const y = (pageH - BOOKLET_H_MM) / 2; // 45 mm marginesu z góry i dołu
 
-              const leftCanvas = await renderSurfaceToHighResCanvas(state.pages[sheet.leftPageIdx], BOOKLET_W_MM, BOOKLET_H_MM, bleedMm);
-              const rightCanvas = await renderSurfaceToHighResCanvas(state.pages[sheet.rightPageIdx], BOOKLET_W_MM, BOOKLET_H_MM, bleedMm);
+              const leftSurface = sheet.leftPageIdx !== null ? state.pages[sheet.leftPageIdx] : createEmptySurface('#ffffff');
+              const rightSurface = sheet.rightPageIdx !== null ? state.pages[sheet.rightPageIdx] : createEmptySurface('#ffffff');
+
+              const leftCanvas = await renderSurfaceToHighResCanvas(leftSurface, BOOKLET_W_MM, BOOKLET_H_MM, bleedMm);
+              const rightCanvas = await renderSurfaceToHighResCanvas(rightSurface, BOOKLET_W_MM, BOOKLET_H_MM, bleedMm);
 
               // Lewa strona rozkładówki
               doc.addImage(
@@ -2310,8 +2334,10 @@
 
               doc.setFontSize(8);
               doc.setTextColor(110);
+              const pdfLeftLabel = sheet.leftPageIdx !== null ? `str. ${sheet.leftPageIdx + 1}` : 'pusta';
+              const pdfRightLabel = sheet.rightPageIdx !== null ? `str. ${sheet.rightPageIdx + 1}` : 'pusta';
               doc.text(
-                `CD Booklet (240x120 mm rozkladówka) — ${sheet.side} | Lewa: str. ${sheet.leftPageIdx + 1}, Prawa: str. ${sheet.rightPageIdx + 1} | Druk 100% (1:1)`,
+                `CD Booklet (240x120 mm rozkladówka) — ${sheet.side} | Lewa: ${pdfLeftLabel}, Prawa: ${pdfRightLabel} | Druk 100% (1:1)`,
                 14,
                 pageH - 10
               );
